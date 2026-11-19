@@ -76,7 +76,7 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 
 ## Version history / Versionshistorie / История версий
 
-**English 🇬🇧:** Latest version: **v1.0.42** — the full changelog lives in the comment at the top of `xLoader.user.js`.
+**English 🇬🇧:** Latest version: **v1.0.43** — the full changelog lives in the comment at the top of `xLoader.user.js`.
 
 - **v1.0.43** — a quoted tweet's video player no longer triggers an early `.mp4` picker for the outer post; a mismatched early file choice is discarded and `GM_download` uses the corrected extension, so no empty file is left behind.
 
@@ -109,7 +109,7 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey menu (save-as mode, clear cache), robust tweet-ID extraction.
 - **v1.0.6** — renamed to "xLoader" (previously "Downloadhilfe").
 
-**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.42** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
+**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.43** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
 
 - **v1.0.43** — der Video-Player eines zitierten Tweets löst beim äußeren Post keinen frühen `.mp4`-Dialog mehr aus; eine unpassende frühe Dateiauswahl wird verworfen und `GM_download` nutzt die korrigierte Endung, sodass keine leere Datei zurückbleibt.
 
@@ -142,7 +142,7 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey-Menü (Speichern-Modus, Cache leeren), robustere Tweet-ID-Extraktion.
 - **v1.0.6** — Umbenennung auf „xLoader“ (zuvor „Downloadhilfe“).
 
-**Русский 🇷🇺:** Последняя версия: **v1.0.42** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
+**Русский 🇷🇺:** Последняя версия: **v1.0.43** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
 
 - **v1.0.43** — видеоплеер цитируемого поста больше не вызывает ранний `.mp4`-диалог для внешнего поста; неподходящий ранний выбор файла отбрасывается, а `GM_download` использует исправленное расширение, поэтому пустой файл не остаётся.
 

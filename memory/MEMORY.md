@@ -26,9 +26,9 @@ der `memory/`-Ordner, den alle Nachbarprojekte besitzen.
 - [HANDOVER v1.0.23 (vollständig)](HANDOVER_v1.0.23.md) – historischer kompletter Bericht (Architektur mit Zeilen v1.0.23, Datenflüsse, Tests, Release, Schwachstellen, Stand)
 
 - [HANDOVER v1.0.22](HANDOVER_v1.0.22.md) – historischer Snapshot nach dem Projektumzug.
-- [Bestandsaufnahme und offene Bereinigungskandidaten](CLEANUP_2026-10-21.md) – lokale Profile, Archive und Werkzeugdaten; zuletzt am 2026-10-30 auf den v1.0.42-Stand fortgeschrieben; keine Löschfreigabe.
+- [Bestandsaufnahme und offene Bereinigungskandidaten](CLEANUP_2026-10-21.md) – lokale Profile, Archive und Werkzeugdaten; zuletzt am 2026-11-19 auf den v1.0.43-Stand fortgeschrieben; keine Löschfreigabe.
 
-Aktueller Einstieg: `AGENTS.md` → dieses Verzeichnis → `FACT.md` und Handover v1.0.43; für den laufenden Stand zuletzt [Übergabe 2026-11-01](UEBERGABE_2026-11-01.md). Ältere Release-Nachweise bleiben in den historischen Handovers. Ältere Handovers und Journal-Einträge beschreiben historische Zustände und sind keine aktuellen Browser- oder Release-Anweisungen.
+Aktueller Einstieg: `AGENTS.md` → dieses Verzeichnis → `FACT.md` und [HANDOVER v1.0.43](HANDOVER_v1.0.43.md); die [Übergabe 2026-11-01](UEBERGABE_2026-11-01.md) beschreibt den vorherigen Chatfenster-Stand unter v1.0.42. Ältere Release-Nachweise bleiben in den historischen Handovers. Ältere Handovers und Journal-Einträge beschreiben historische Zustände und sind keine aktuellen Browser- oder Release-Anweisungen.
 
 ## Pflege-Regeln
 

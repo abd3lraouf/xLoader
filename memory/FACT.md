@@ -64,7 +64,7 @@ gelten nur für die jeweilige alte Version.
 
 Historischer Funktionskatalog und alte Datenflüsse:
 [HANDOVER v1.0.23 §5](HANDOVER_v1.0.23.md#5-funktionskatalog-zeilen--v1023).
-Aktueller Prüf- und Release-Stand: [HANDOVER v1.0.42](HANDOVER_v1.0.42.md). Frühere Release-Nachweise bleiben in ihren historischen Handovers eingeordnet.
+Aktueller Prüf- und Release-Stand: [HANDOVER v1.0.43](HANDOVER_v1.0.43.md). Frühere Release-Nachweise bleiben in ihren historischen Handovers eingeordnet.
 Keine zweite veraltete Zeilentabelle hier fortschreiben.
 
 ## Kernabläufe
@@ -181,9 +181,10 @@ unverändert; keine neue Dialogzeitmessung. Details: [HANDOVER v1.0.28](HANDOVER
 Analyse des v1.0.33-Quellstands und Umsetzung in v1.0.34-dev:
 [Befunde, Korrekturen und Nachweisgrenzen](HARDENING_2026-10-22.md).
 Die aktuelle Gesamtfassung ist lokal geprüft: sechs Testdateien, 128 bestandene
-Subtests, 0 Fehler (Nachzählung 2026-11-09 mit Node.js 22.23.4; Aufschlüsselung
+Subtests (11/16/41/23/18/19), 0 Fehler (Stand v1.0.43, 2026-11-09; Aufschlüsselung
 siehe [README](../README.md#development--entwicklung--разработка)). Ältere
 Handovers nennen für ihren jeweiligen Stand andere Summen (75 bzw. 83) ohne
 Aufschlüsselung. Der Nutzer bestätigte
-die korrigierte Hauptansicht und Fortschrittsanzeige im Windows-/Tampermonkey-Betrieb
-und gab v1.0.42 zur Veröffentlichung frei; die Veröffentlichung ist belegt.
+die korrigierte Hauptansicht und Fortschrittsanzeige unter v1.0.42 und am
+2026-11-09 den zitierten-Video-Fall unter v1.0.43 („Alles korrekt.“);
+beide Veröffentlichungen sind belegt.

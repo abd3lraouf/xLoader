@@ -156,7 +156,7 @@ dokumentiert; der reguläre Ablauf benötigt keine Skriptinstallation im Browser
 | Pfad | Zweck |
 |------|-------|
 | `F:\001_Coding_Projekte\xLoader\xLoader.user.js` | **Arbeitsdatei** v1.0.43; Metablock + Changelog oben |
-| `F:\001_Coding_Projekte\xLoader\Ausgabe\` | aktuelle Archive `xLoader-v1.0.X.user.js`; `!old/` mit älteren `.js`-Archiven und Sicherungen (gitignored) |
+| `F:\001_Coding_Projekte\xLoader\Ausgabe\` | aktuelle Archive `xLoader-v1.0.X.user.js` und Prüfbelege (gitignored); `!old/` am 2026-11-22 nach Freigabe gelöscht, Inventar in `!old-file-inventory-2026-11-22.txt` |
 | `F:\001_Coding_Projekte\xLoader\README.md` | Projekt-README (dreisprachig, Versionshistorie, Development) |
 | `F:\001_Coding_Projekte\xLoader\description.md` | Greasy-Fork „Zusätzliche Informationen“ (DE → RU → EN) |
 | `F:\001_Coding_Projekte\xLoader\ru-board_xloader_post.md` | historischer Ru.Board-Entwurf v1.0.24; Ziel-/Kontodaten vor Verwendung prüfen |
@@ -168,6 +168,9 @@ dokumentiert; der reguläre Ablauf benötigt keine Skriptinstallation im Browser
 ## Lokale Bereinigung
 
 Aktuelle Bestandsaufnahme und unklare Kandidaten: [CLEANUP_2026-10-21.md](CLEANUP_2026-10-21.md).
+Die früheren Kandidaten (`_tmp_*`-Profile, `Ausgabe/!old/`, Stash) wurden am
+2026-11-22 nach ausdrücklicher Freigabe gelöscht; Einzelheiten und Inventar
+stehen dort.
 `.gitignore` deckt lokale Profile, Ausgabe und Werkzeugdaten bereits ab.
 
 ## Lokale Fehlerkorrektur v1.0.28

@@ -16,14 +16,16 @@ Kein Versionsstand, kein Release; geprüfter Arbeits-, Doku- und Online-Stand.
 
 ## Bereinigung
 
-- **Keine Datei gelöscht oder verschoben.** Im Projektstamm keine ungeschützten
-  temporären Dateien, Build-Artefakte oder `.playwright-mcp/`-Reste gefunden.
-- Erhalten und weiterhin ohne Löschfreigabe:
-  - drei `_tmp_*`-Profilordner: 15.346 Dateien, 2.700.914.373 Bytes (~2,70 GB),
-  - `Ausgabe/`: 141 Dateien, 92.209.865 Bytes (Archive, Belege, `!old/`),
-  - Git-Stash `13d788b0…` (ältere v1.0.28-Arbeit),
-  - `ru-board_xloader_post.md` (historischer Entwurf v1.0.24).
-- `.reasonix/` bleibt werkzeugverwaltet und unverändert.
+- Am 2026-11-22 nach ausdrücklicher Freigabe gelöscht:
+  - drei `_tmp_*`-Profilordner (15.346 Dateien, 2.700.914.373 Bytes, ~2,70 GB),
+  - `Ausgabe/!old/` (126 Dateien, 90.378.397 Bytes),
+  - Git-Stash `13d788b0…` (ältere v1.0.28-Arbeit).
+- Vor der Löschung wurde ein SHA-256-Inventar aller `!old`-Dateien angelegt:
+  `Ausgabe/!old-file-inventory-2026-11-22.txt`.
+- Erhalten: aktuelle Archive v1.0.37-dev–v1.0.43, `verify-v1.0.42/`,
+  Release-Notes, `ru-board_xloader_post.md`, `.reasonix/`, `.gitignore`.
+- Im Projektstamm waren keine ungeschützten temporären Dateien, Build-Artefakte
+  oder `.playwright-mcp/`-Reste vorhanden.
 
 ## Doku-Abgleich dieser Sitzung
 
@@ -43,9 +45,7 @@ Kein Versionsstand, kein Release; geprüfter Arbeits-, Doku- und Online-Stand.
 
 ## Offen
 
-- Push des Doku-Commits dieser Sitzung nur mit ausdrücklicher Freigabe.
-- Löschen der `_tmp_*`-Ordner, von `Ausgabe/!old/` oder des Stash nur mit
-  ausdrücklicher Freigabe.
+- Push: am 2026-11-22 nach Freigabe ausgeführt; lokaler Stand = `origin/main`.
 - Kein Browser-/Tampermonkey-Lauf und keine Profiländerung in dieser Sitzung.
 - `ru-board_xloader_post.md` nicht posten; Ziel-/Kontodaten vor Wiederverwendung
   prüfen.

@@ -1,4 +1,4 @@
-# xLoader — FACT SHEET (Stand: v1.0.43, 2026-11-09)
+# xLoader — FACT SHEET (Stand: v1.0.43, 2026-11-09; Doku-Abgleich 2026-11-22)
 
 Dauerhaftes Projektwissen zum xLoader-Userscript. Bei Änderungen immer die
 Stand-Zeile oben aktualisieren. Vollständiger Changelog: Kommentar oben in
@@ -181,7 +181,8 @@ unverändert; keine neue Dialogzeitmessung. Details: [HANDOVER v1.0.28](HANDOVER
 Analyse des v1.0.33-Quellstands und Umsetzung in v1.0.34-dev:
 [Befunde, Korrekturen und Nachweisgrenzen](HARDENING_2026-10-22.md).
 Die aktuelle Gesamtfassung ist lokal geprüft: sechs Testdateien, 128 bestandene
-Subtests (11/16/41/23/18/19), 0 Fehler (Stand v1.0.43, 2026-11-09; Aufschlüsselung
+Subtests (11/16/41/23/18/19), 0 Fehler (Stand v1.0.43, Nachlauf 2026-11-22 mit
+Node.js 22.23.5; Aufschlüsselung
 siehe [README](../README.md#development--entwicklung--разработка)). Ältere
 Handovers nennen für ihren jeweiligen Stand andere Summen (75 bzw. 83) ohne
 Aufschlüsselung. Der Nutzer bestätigte

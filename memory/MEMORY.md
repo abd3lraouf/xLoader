@@ -9,11 +9,12 @@ der `memory/`-Ordner, den alle Nachbarprojekte besitzen.
 - [Fakten](FACT.md) – dauerhaftes Projektwissen: Kerndaten, Architektur, Fallback-Kette, Release-Ablauf, Fallstricke
 - [Arbeitsjournal](JOURNAL.jsonl) – kurze chronologische Arbeitsnotizen und wichtige Sitzungsereignisse
 - [Browser-Neustartfehler und verbindliche Lösung](BROWSER_STARTUP_2026-10-21.md) – **Pflichtlektüre vor Browserarbeiten**: persistentes Profil, dauerhafte Tampermonkey-Installation, Herkunftssperre 12, gültige Startpfade und Neustart-Abnahme. Ersetzt ältere Empfehlungen, Tampermonkey per `--load-extension` zu starten.
-- [HANDOVER v1.0.33](HANDOVER_v1.0.33.md) – aktueller Quell-/Release-Stand: Agent-A-Freigabe, HLS und Abbruch, Integritätsnachweise.
-- [HANDOVER v1.0.39](HANDOVER_v1.0.39.md) – aktueller Release-Stand: Härtung, Mehrfachmedien, Fortschrittsbindung und Veröffentlichungsnachweise.
 - [HANDOVER v1.0.43](HANDOVER_v1.0.43.md) – aktueller Release-Stand: Dateiauswahl bei zitierten Videos, keine 0-Byte-Dateien.
 - [HANDOVER v1.0.42](HANDOVER_v1.0.42.md) – vorheriger Release-Stand: ansichtsunabhängige Timeline-Auflösung, frische Videoquellen und Prozentfortschritt.
-- [Übergabe 2026-11-01](UEBERGABE_2026-11-01.md) – Chatfenster-Übergabe: geprüfter Stand (`91c079c`), offene Kandidaten, nächste Schritte und Prüfbefehle.
+- [HANDOVER v1.0.39](HANDOVER_v1.0.39.md) – historischer Release-Stand: Härtung, Mehrfachmedien, Fortschrittsbindung und Veröffentlichungsnachweise.
+- [HANDOVER v1.0.33](HANDOVER_v1.0.33.md) – historischer Quell-/Release-Stand: Agent-A-Freigabe, HLS und Abbruch, Integritätsnachweise.
+- [Übergabe 2026-11-22](UEBERGABE_2026-11-22.md) – aktueller Chatfenster-Stand: Projektpflege, Online-Abgleich, Prüfungen und offene Kandidaten.
+- [Übergabe 2026-11-01](UEBERGABE_2026-11-01.md) – historische Chatfenster-Übergabe unter v1.0.42 (`91c079c`).
 - [HANDOVER v1.0.38-dev](HANDOVER_v1.0.38-dev.md) – historischer lokaler Badge-Fix; durch v1.0.39 gehärtet.
 - [HANDOVER v1.0.37-dev](HANDOVER_v1.0.37-dev.md) – historischer lokaler Fix für vollständigen Buttonersatz; durch v1.0.38-dev erweitert.
 - [HANDOVER v1.0.36-dev](HANDOVER_v1.0.36-dev.md) – historischer lokaler Fortschrittsfix ohne verwertbares GM_download-total; durch v1.0.37-dev fortgeführt.

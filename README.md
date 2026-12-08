@@ -68,16 +68,17 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 
 ## How it works / Technik / Как это работает
 
-**English 🇬🇧:** Greasemonkey metadata: `@match https://x.com/*` and `https://twitter.com/*`; grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` for `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, auto-update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Media resolution uses cached/rendered metadata, the X API, public Syndication metadata and DOM/progressive/HLS/broadcast fallbacks. No external dependencies, no server.
+**English 🇬🇧:** Greasemonkey metadata: `@match https://x.com/*` and `https://twitter.com/*`; grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` for `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@run-at document-end`, auto-update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Media resolution uses cached/rendered metadata, the X API, public Syndication metadata and DOM/progressive/HLS/broadcast fallbacks. No external dependencies, no server.
 
-**Deutsch 🇩🇪:** Greasemonkey-Metadaten: `@match https://x.com/*` und `https://twitter.com/*`; Grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` für `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, Auto-Update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Medienauflösung über Cache/gerenderte Metadaten, X-API, öffentliche Syndication-Metadaten und DOM-/progressive/HLS-/Broadcast-Fallbacks. Keine externen Abhängigkeiten, keine Server.
+**Deutsch 🇩🇪:** Greasemonkey-Metadaten: `@match https://x.com/*` und `https://twitter.com/*`; Grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` für `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@run-at document-end`, Auto-Update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Medienauflösung über Cache/gerenderte Metadaten, X-API, öffentliche Syndication-Metadaten und DOM-/progressive/HLS-/Broadcast-Fallbacks. Keine externen Abhängigkeiten, keine Server.
 
-**Русский 🇷🇺:** Метаданные Greasemonkey: `@match https://x.com/*` и `https://twitter.com/*`; гранты `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` для `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, автообновление через `@updateURL`/`@downloadURL` (raw GitHub `main`). Медиа определяются через кэш/метаданные, X API, публичные Syndication-метаданные и DOM/progressive/HLS/трансляции. Без внешних зависимостей и серверов.
+**Русский 🇷🇺:** Метаданные Greasemonkey: `@match https://x.com/*` и `https://twitter.com/*`; гранты `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` для `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@run-at document-end`, автообновление через `@updateURL`/`@downloadURL` (raw GitHub `main`). Медиа определяются через кэш/метаданные, X API, публичные Syndication-метаданные и DOM/progressive/HLS/трансляции. Без внешних зависимостей и серверов.
 
 ## Version history / Versionshistorie / История версий
 
-**English 🇬🇧:** Latest version: **v1.0.50** — the full changelog lives in the comment at the top of `xLoader.user.js`.
+**English 🇬🇧:** Latest version: **v1.0.51** — the full changelog lives in the comment at the top of `xLoader.user.js`.
 
+- **v1.0.51** — also runs inside the columns of the xDeck dashboard (x.com/i/xdeck): download buttons, progress and celebration in every column. Still off in every other frame.
 - **v1.0.50** — the player button shows the same ring, badge, check and celebration as the action-bar button; cancel without a dialog: hover shows a red ×, a click cancels, the ring unwinds and "Cancelled" floats up.
 - **v1.0.49** — download-done celebration: confetti and shockwave, a file card flies to a "Saved to Downloads" card with name, size and file count; the percent counts up smoothly.
 - **v1.0.48** — progress ring around the icon, gradient badge, green check when saved, red flash and shake on errors, micro-animations (respects reduced motion).
@@ -114,8 +115,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey menu (save-as mode, clear cache), robust tweet-ID extraction.
 - **v1.0.6** — renamed to "xLoader" (previously "Downloadhilfe").
 
-**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.50** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
+**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.51** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
 
+- **v1.0.51** — läuft jetzt auch in den Spalten des Dashboards xDeck (x.com/i/xdeck): Download-Buttons, Fortschritt und Feier in jeder Spalte. In allen anderen Frames bleibt es aus.
 - **v1.0.50** — der Player-Button zeigt dieselben Animationen wie der Aktionsleisten-Button; Abbrechen ohne Dialog: Hover zeigt ein rotes ×, ein Klick bricht ab, der Ring wickelt sich zurück und „Abgebrochen“ steigt auf.
 - **v1.0.49** — Feier nach dem Download: Konfetti und Schockwelle, eine Dateikarte fliegt in eine Info-Karte „Im Download-Ordner gespeichert“ mit Name, Größe und Dateianzahl; die Prozentzahl zählt weich hoch.
 - **v1.0.48** — Fortschrittsring um das Icon, Verlaufs-Badge, grüner Haken nach dem Speichern, roter Blitz und Schütteln bei Fehlern, Mikroanimationen (reduzierte Bewegung wird beachtet).
@@ -152,8 +154,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey-Menü (Speichern-Modus, Cache leeren), robustere Tweet-ID-Extraktion.
 - **v1.0.6** — Umbenennung auf „xLoader“ (zuvor „Downloadhilfe“).
 
-**Русский 🇷🇺:** Последняя версия: **v1.0.50** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
+**Русский 🇷🇺:** Последняя версия: **v1.0.51** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
 
+- **v1.0.51** — работает и в колонках панели xDeck (x.com/i/xdeck): кнопки загрузки, прогресс и празднование в каждой колонке. В остальных фреймах по-прежнему выключен.
 - **v1.0.50** — кнопка в плеере показывает те же анимации; отмена без диалога: при наведении красный ×, клик отменяет, кольцо сматывается и всплывает «Отменено».
 - **v1.0.49** — празднование после загрузки: конфетти и ударная волна, карточка файла летит в карточку «Сохранено» с именем, размером и числом файлов; процент плавно растёт.
 - **v1.0.48** — кольцо прогресса вокруг значка, градиентный бейдж, зелёная галочка после сохранения, красная вспышка и тряска при ошибке, микроанимации (с учётом «уменьшения движения»).
@@ -212,7 +215,7 @@ node tests/progressive-media.test.cjs
 node tests/i18n.test.cjs
 ```
 
-Passing subtests per file (2026-12-08, v1.0.50): dom-media 11, fixes 16, download-flow 43, hardening 23, progressive-media 17, i18n 6.
+Passing subtests per file (2026-12-08, v1.0.51): dom-media 11, fixes 16, download-flow 43, hardening 23, progressive-media 17, i18n 6.
 
 The v1.0.34-dev hardening and later fixes remain documented in their handovers. v1.0.43 passed the full local suite; the quoted-video file selection was reported by the user and fixed with regression tests. Publication evidence is recorded in [HANDOVER v1.0.43](memory/HANDOVER_v1.0.43.md); earlier evidence remains in the historical handovers.
 

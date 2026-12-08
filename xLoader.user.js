@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.50
+// @version      1.0.51
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, one-click cancel and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbrechen per Klick und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, отмена одним кликом и настройка имён файлов.
@@ -24,11 +24,15 @@
 // @connect      abs.twimg.com
 // @connect      pscp.tv
 // @connect      cdn.syndication.twimg.com
-// @noframes
 // @run-at       document-end
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.51 (xDeck-Spalten)
+ *  - Läuft jetzt auch in den Spalten des Dashboards xDeck (x.com/i/xdeck):
+ *    Download-Buttons, Fortschritt und Feier in jeder Spalte. In allen
+ *    anderen Frames bleibt das Skript aus (vorher @noframes).
+ *
  * xLoader v1.0.50 (Player synchron, Abbrechen ohne Dialog)
  *  - Player-Button und Aktionsleisten-Button eines Posts zeigen denselben
  *    Lauf: Ring, Badge, Haken, Feier – egal welcher geklickt wurde.
@@ -474,6 +478,13 @@
 
 (function () {
     'use strict';
+
+    // In Frames nur in Spalten von xDeck (window.name "xdeck:<id>"), nie in
+    // X-eigenen eingebetteten Frames und nicht im xDeck-Verfassen-Fenster.
+    try {
+        if (window.top !== window.self &&
+            (String(window.name).indexOf('xdeck:') !== 0 || window.name === 'xdeck:compose')) return;
+    } catch (e) { return; }
 
     // ============================ Konfiguration ============================
 
@@ -4529,7 +4540,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.50 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.51 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

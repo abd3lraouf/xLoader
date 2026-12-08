@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.46
+// @version      1.0.47
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, cancel confirmation and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены и настройка имён файлов.
@@ -29,6 +29,10 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.47 (Fortschritt beim Hover)
+ *  - Fix: Beim Überfahren des Download-Buttons verschwand die
+ *    Fortschrittsanzeige (Text in Hintergrundfarbe). Badge-Farben fixiert.
+ *
  * xLoader v1.0.46 (Downloads ohne Dialog)
  *  - Kein "Speichern unter"-Dialog mehr: Jede Datei (Bild, MP4, HLS) wird
  *    im Speicher zusammengesetzt, auf Vollständigkeit geprüft und danach
@@ -536,8 +540,11 @@
         '  height: 18px;',
         '  padding: 0 5px;',
         '  border-radius: 9999px;',
-        '  background: rgb(29, 155, 240);',
-        '  color: #fff;',
+        // !important: Das Badge sitzt im Aktionsleisten-Button; dessen
+        // Hover-Regel (.xloader-btn:hover > div) färbte den Text sonst in
+        // der Hintergrundfarbe ein und blendete den Fortschritt aus.
+        '  background: rgb(29, 155, 240) !important;',
+        '  color: #fff !important;',
         '  font-size: 11px;',
         '  font-weight: 700;',
         '  line-height: 18px;',
@@ -3952,7 +3959,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.46 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.47 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

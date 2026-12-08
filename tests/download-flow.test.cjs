@@ -193,3 +193,7 @@ test('real HTTP stream completes with matching disk bytes and SHA-256',async()=>
  try{await f.context.downloadSelectedFile('http://127.0.0.1:'+server.address().port,file);const actual=await fs.readFile(target);assert.equal(actual.length,bytes.length);assert.equal(crypto.createHash('sha256').update(actual).digest('hex'),crypto.createHash('sha256').update(bytes).digest('hex'));assert.equal(f.state.timers.size,0)}
  finally{server.closeAllConnections();await new Promise(r=>server.close(r));assert.equal(path.dirname(path.resolve(dir)),path.resolve(os.tmpdir()));assert.match(path.basename(dir),/^xloader-stream-/);await fs.rm(dir,{recursive:true,force:true})}
 });
+test('progress badge keeps its colours while the button is hovered',()=>{
+ const rule=source.slice(source.indexOf("'.xloader-progress {'"),source.indexOf("'}'",source.indexOf("'.xloader-progress {'")));
+ assert.match(rule,/color: #fff !important/);assert.match(rule,/background: rgb\(29, 155, 240\) !important/);
+});

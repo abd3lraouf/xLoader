@@ -76,8 +76,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 
 ## Version history / Versionshistorie / История версий
 
-**English 🇬🇧:** Latest version: **v1.0.46** — the full changelog lives in the comment at the top of `xLoader.user.js`.
+**English 🇬🇧:** Latest version: **v1.0.47** — the full changelog lives in the comment at the top of `xLoader.user.js`.
 
+- **v1.0.47** — the progress badge stays readable while the download button is hovered.
 - **v1.0.46** — no save dialog: files are checked in memory and saved straight to Downloads; several media become one ZIP; `GM_download` removed.
 - **v1.0.43** — a quoted tweet's video player no longer triggers an early `.mp4` picker for the outer post; a mismatched early file choice is discarded and `GM_download` uses the corrected extension, so no empty file is left behind.
 
@@ -110,8 +111,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey menu (save-as mode, clear cache), robust tweet-ID extraction.
 - **v1.0.6** — renamed to "xLoader" (previously "Downloadhilfe").
 
-**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.46** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
+**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.47** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
 
+- **v1.0.47** — die Fortschrittsanzeige bleibt beim Überfahren des Download-Buttons lesbar.
 - **v1.0.46** — kein Speichern-Dialog: Dateien werden im Speicher geprüft und direkt im Download-Ordner gespeichert; mehrere Medien als ein ZIP; `GM_download` entfernt.
 - **v1.0.43** — der Video-Player eines zitierten Tweets löst beim äußeren Post keinen frühen `.mp4`-Dialog mehr aus; eine unpassende frühe Dateiauswahl wird verworfen und `GM_download` nutzt die korrigierte Endung, sodass keine leere Datei zurückbleibt.
 
@@ -144,8 +146,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey-Menü (Speichern-Modus, Cache leeren), robustere Tweet-ID-Extraktion.
 - **v1.0.6** — Umbenennung auf „xLoader“ (zuvor „Downloadhilfe“).
 
-**Русский 🇷🇺:** Последняя версия: **v1.0.46** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
+**Русский 🇷🇺:** Последняя версия: **v1.0.47** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
 
+- **v1.0.47** — индикатор прогресса остаётся видимым при наведении на кнопку загрузки.
 - **v1.0.46** — без диалога сохранения: файлы проверяются в памяти и сохраняются сразу в «Загрузки»; несколько медиа — один ZIP; `GM_download` удалён.
 - **v1.0.43** — видеоплеер цитируемого поста больше не вызывает ранний `.mp4`-диалог для внешнего поста; неподходящий ранний выбор файла отбрасывается, а `GM_download` использует исправленное расширение, поэтому пустой файл не остаётся.
 
@@ -200,7 +203,7 @@ node tests/progressive-media.test.cjs
 node tests/i18n.test.cjs
 ```
 
-Passing subtests per file (2026-12-08, v1.0.46): dom-media 11, fixes 16, download-flow 36, hardening 23, progressive-media 17, i18n 6.
+Passing subtests per file (2026-12-08, v1.0.47): dom-media 11, fixes 16, download-flow 37, hardening 23, progressive-media 17, i18n 6.
 
 The v1.0.34-dev hardening and later fixes remain documented in their handovers. v1.0.43 passed the full local suite; the quoted-video file selection was reported by the user and fixed with regression tests. Publication evidence is recorded in [HANDOVER v1.0.43](memory/HANDOVER_v1.0.43.md); earlier evidence remains in the historical handovers.
 

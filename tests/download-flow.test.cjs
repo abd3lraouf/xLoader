@@ -10,6 +10,7 @@ const http=require('node:http');
 const vm=require('node:vm');
 const crypto=require('node:crypto');
 const source=require('node:fs').readFileSync(path.join(__dirname,'../xLoader.user.js'),'utf8');
+const i18n=source.slice(source.indexOf('// ============================ Sprache (i18n)'),source.indexOf('// ============================ Sprache Ende'))+'\nLANG="de";\n';
 const functions=source.slice(source.indexOf('async function selectDownloadFile('),source.indexOf('function downloadUrl('));
 const click=source.slice(source.indexOf('function pruneTaskButtons('),source.indexOf('function normBase('))+
  source.slice(source.indexOf('async function onDownloadClick('),source.indexOf('// ============================ Button-Injektion'));
@@ -26,7 +27,7 @@ function fixture(){
   isCancellation(e,signal){return !!(signal&&signal.aborted)||!!(e&&e.name==='AbortError')},
   onDownloadAbort(signal,fn){if(!signal)return()=>{};signal.addEventListener('abort',fn,{once:true});return()=>signal.removeEventListener('abort',fn)}};
  context.GM_xmlhttpRequest=o=>{assert.equal('timeout' in o,false);assert.equal(typeof o.onloadend,'function');state.requests++;queueMicrotask(()=>{o.onloadstart({status:0,readyState:1,responseHeaders:'',response:new ReadableStream({start(c){c.enqueue(media);c.close()}})});const final={status:200,readyState:4,responseHeaders:'Content-Length: '+media.length};o.onreadystatechange(final);o.onload(final)});return {abort(){state.events.push('abort')}}};
- vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function allowedImageUrl('),source.indexOf('function hlsUrl(')),context);vm.runInContext(source.slice(source.indexOf('function isProgressiveVideoUrl('),source.indexOf('function isMediaUrl(')),context);vm.runInContext(functions,context);
+ vm.createContext(context);vm.runInContext(source.slice(source.indexOf('function allowedImageUrl('),source.indexOf('function hlsUrl(')),context);vm.runInContext(source.slice(source.indexOf('function isProgressiveVideoUrl('),source.indexOf('function isMediaUrl(')),context);vm.runInContext(i18n,context);vm.runInContext(functions,context);
  context.__beginDirectMediaSizeProbe=context.beginDirectMediaSizeProbe;
  context.beginDirectMediaSizeProbe=(url,signal,onSize)=>{onSize(media.length);return()=>{}};
  return {context,state,file,media};

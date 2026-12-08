@@ -33,7 +33,7 @@
 xLoader активно поддерживается — текущая версия **v1.0.24**.
 
 **Установка (Greasy Fork):** https://greasyfork.org/de/scripts/589456-xloader
-**Исходный код (GitHub):** https://github.com/immerzu/xLoader
+**Исходный код (GitHub):** https://github.com/abd3lraouf/xLoader
 **Лицензия:** MIT
 
 Отзывы, пожелания и сообщения об ошибках приветствуются!

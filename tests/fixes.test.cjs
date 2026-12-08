@@ -167,7 +167,8 @@ const B_merge = slice('function normBase(url)', 'async function loadItemsLive');
 const B_prefetch = slice('// Cache: tweetId -> { items', '// ============================ Metadaten');
 const B_scan = slice('// Maximale Anzahl Medien-Rechecks pro Tweet', 'function scanInitial');
 
-eval([B_dom, B_names, B_names2, B_merge, B_prefetch, B_scan].join('\n') + `
+const B_i18n = slice('// ============================ Sprache (i18n)', '// ============================ Sprache Ende') + '\nLANG = "de";\n';
+eval([B_i18n, B_dom, B_names, B_names2, B_merge, B_prefetch, B_scan].join('\n') + `
 ;globalThis.__x = {
   extractDomMedia, findMediaElement, hasMediaIndicator, getHandle, getTweetId,
   extFromUrl, mediaIdOf, normBase, mergeDomItems,
@@ -365,7 +366,7 @@ function loadItemsLive() { return Promise.resolve({ items: [], apiStatus: 429 })
 function mergeDomItems() { return Promise.resolve([]); }
 function getTweetId() { return 'ID1'; }
 function getHandle() { return 'u'; }
-` + B_click + `
+` + B_i18n + B_click + `
 ;globalThis.__click = {
   onDownloadClick, flashMessages, downloads,
   setLoad: function (f) { loadItemsLive = f; },

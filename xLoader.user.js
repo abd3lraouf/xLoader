@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         xLoader
-// @namespace    https://github.com/immerzu/xLoader
-// @version      1.0.44
-// @description  Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Schnelle Dateiauswahl vor dem Streaming, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung, GM_download-Fallback und Dateinamenoptionen.
-// @description:en Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Fast file selection before streaming, reliable media resolution in timelines and individual posts, progress, cancel confirmation, GM_download fallback and filename options.
+// @namespace    https://github.com/abd3lraouf/xLoader
+// @version      1.0.45
+// @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Fast file selection before streaming, reliable media resolution in timelines and individual posts, progress, cancel confirmation, GM_download fallback and filename options.
+// @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Schnelle Dateiauswahl vor dem Streaming, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung, GM_download-Fallback und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Быстрый выбор файла до потоковой передачи, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены, резервный GM_download и настройка имён файлов.
 // @author       xLoader
 // @license      MIT
@@ -17,6 +17,7 @@
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
+// @grant        GM_unregisterMenuCommand
 // @connect      x.com
 // @connect      twitter.com
 // @connect      pbs.twimg.com
@@ -29,6 +30,20 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.45 (Sprache, Menü, Fork)
+ *  - Sichtbare Texte (Tampermonkey-Menü, Buttons, Tooltips, Abbruch-Popup,
+ *    Fortschritt, Fehlermeldungen) folgen der Browsersprache: Englisch,
+ *    Deutsch, Russisch; Rückfall Englisch. Neuer Menüpunkt zum Umschalten
+ *    (Automatisch → English → Deutsch → Русский).
+ *  - Menüeinträge werden nach jeder Änderung neu registriert und zeigen
+ *    sofort den aktuellen Zustand (vorher erst nach Seitenneuladen).
+ *  - "Medien-Cache leeren" bestätigt die Aktion mit einer kurzen Meldung.
+ *  - Bekannte Fehler (Timeout, Netzwerk, Tampermonkey-Downloadmodus, neuer
+ *    Klick nötig) werden verständlich und übersetzt angezeigt.
+ *  - Namespace, Homepage, Support, Update- und Download-URL zeigen
+ *    ausschließlich auf den Fork abd3lraouf/xLoader. Standardbeschreibung
+ *    ist Englisch.
+ * ---------------------------------------------------------------------------
  * xLoader v1.0.44 (neue X-Web-App, Dezember 2026)
  *  - X hat die Web-App neu gebaut: Posts sind schlichte <article> ohne
  *    data-testid, Zitate verschachtelte <article>. Post-Erkennung, Status-ID
@@ -542,6 +557,181 @@
             console.error.apply(console, [CONFIG.logPrefix].concat(Array.prototype.slice.call(arguments)));
         }
     };
+
+    // ============================ Sprache (i18n) ===========================
+
+    // Sichtbare Texte (Menü, Buttons, Tooltips, Popup, Fortschritt, Fehler)
+    // in der Browsersprache; Englisch als Rückfall. Konsolenlogs bleiben
+    // deutsch (Entwicklerdiagnose). Platzhalter {name} werden nur ersetzt,
+    // wenn ein Wert übergeben wird – {handle} usw. im Muster bleiben stehen.
+    var I18N = {
+        en: {
+            'lang.name': 'English',
+            'lang.auto': 'Auto ({name})',
+            'menu.saveAsFirst': 'Save dialog: first file only (click → every file)',
+            'menu.saveAsAll': 'Save dialog: every file (click → first file only)',
+            'menu.clearCache': 'Clear media cache',
+            'menu.template': 'Change filename pattern: {template}',
+            'menu.language': 'Language: {name} (click to change)',
+            'prompt.template': 'Filename pattern (placeholders: {handle} {id} {index} {ext} {date} {time} {type}):',
+            'notice.cacheCleared': 'Media cache cleared.',
+            'btn.download': 'Download media',
+            'btn.busy': 'Downloading – click again to cancel',
+            'cancel.title': 'Cancel download?',
+            'cancel.yes': 'Yes',
+            'cancel.no': 'No',
+            'progress.refresh': 'Refreshing video source …',
+            'progress.loading': 'Downloading {i}/{n} …',
+            'progress.loadingPct': 'Downloading {i}/{n} … {pct}%',
+            'err.noSource': 'No downloadable media found for this post',
+            'err.rateLimit': 'Rate limit (429) – wait a moment, then try again',
+            'err.denied': 'Access denied ({status})',
+            'err.partial': '{failed} of {total} failed: {reason}',
+            'err.loading': 'Download failed: {reason}',
+            'err.unknown': 'unknown error',
+            'err.cancelled': 'Download cancelled',
+            'err.clickAgain': 'The save dialog needs a fresh click – click the button again',
+            'err.broadcastTs': 'Broadcast found. Click again to save it as .ts',
+            'err.timeout': 'No response (timeout)',
+            'err.network': 'Network error',
+            'err.connect': 'Tampermonkey blocked the request (domain not allowed)',
+            'err.gmNotEnabled': 'Tampermonkey downloads are off – set Settings → Downloads → Download Mode to "Browser API"',
+            'err.gmNotPermitted': 'No download permission – allow downloads for Tampermonkey or change its Download Mode',
+            'err.gmNotWhitelisted': 'This file type is not on Tampermonkey\'s download whitelist',
+            'err.gmNotSucceeded': 'The download could not be started'
+        },
+        de: {
+            'lang.name': 'Deutsch',
+            'lang.auto': 'Automatisch ({name})',
+            'menu.saveAsFirst': 'Speichern unter: nur erstes Medium (klicken → alle)',
+            'menu.saveAsAll': 'Speichern unter: alle Medien (klicken → nur erstes)',
+            'menu.clearCache': 'Medien-Cache leeren',
+            'menu.template': 'Dateinamen-Muster ändern: {template}',
+            'menu.language': 'Sprache: {name} (klicken zum Wechseln)',
+            'prompt.template': 'Dateinamen-Muster (Platzhalter: {handle} {id} {index} {ext} {date} {time} {type}):',
+            'notice.cacheCleared': 'Medien-Cache geleert.',
+            'btn.download': 'Medien herunterladen',
+            'btn.busy': 'Download läuft – erneut klicken zum Abbrechen',
+            'cancel.title': 'Download abbrechen?',
+            'cancel.yes': 'Ja',
+            'cancel.no': 'Nein',
+            'progress.refresh': 'Aktualisiere Videoquelle …',
+            'progress.loading': 'Lade {i}/{n} …',
+            'progress.loadingPct': 'Lade {i}/{n} … {pct}%',
+            'err.noSource': 'Keine abrufbare Medienquelle gefunden (auch Broadcast geprueft)',
+            'err.rateLimit': 'Rate-Limit (429) - kurz warten, dann erneut versuchen',
+            'err.denied': 'Zugriff verweigert ({status})',
+            'err.partial': '{failed} von {total} fehlgeschlagen: {reason}',
+            'err.loading': 'Fehler beim Laden: {reason}',
+            'err.unknown': 'unbekannter Fehler',
+            'err.cancelled': 'Download abgebrochen',
+            'err.clickAgain': 'Der Speicherdialog braucht einen neuen Klick – bitte erneut klicken',
+            'err.broadcastTs': 'Broadcast gefunden. Erneut klicken, um ihn als .ts zu speichern',
+            'err.timeout': 'Keine Antwort (Timeout)',
+            'err.network': 'Netzwerkfehler',
+            'err.connect': 'Tampermonkey hat die Anfrage blockiert (Domain nicht erlaubt)',
+            'err.gmNotEnabled': 'Tampermonkey-Downloads sind aus – Einstellungen → Downloads → Download-Modus auf „Browser-API“ stellen',
+            'err.gmNotPermitted': 'Keine Download-Berechtigung – Downloads für Tampermonkey erlauben oder Download-Modus ändern',
+            'err.gmNotWhitelisted': 'Dateityp steht nicht auf Tampermonkeys Download-Whitelist',
+            'err.gmNotSucceeded': 'Der Download konnte nicht gestartet werden'
+        },
+        ru: {
+            'lang.name': 'Русский',
+            'lang.auto': 'Авто ({name})',
+            'menu.saveAsFirst': 'Диалог сохранения: только первый файл (нажмите → все)',
+            'menu.saveAsAll': 'Диалог сохранения: каждый файл (нажмите → только первый)',
+            'menu.clearCache': 'Очистить кэш медиа',
+            'menu.template': 'Изменить шаблон имени файла: {template}',
+            'menu.language': 'Язык: {name} (нажмите, чтобы сменить)',
+            'prompt.template': 'Шаблон имени файла (подстановки: {handle} {id} {index} {ext} {date} {time} {type}):',
+            'notice.cacheCleared': 'Кэш медиа очищен.',
+            'btn.download': 'Скачать медиа',
+            'btn.busy': 'Идёт загрузка – нажмите ещё раз для отмены',
+            'cancel.title': 'Отменить загрузку?',
+            'cancel.yes': 'Да',
+            'cancel.no': 'Нет',
+            'progress.refresh': 'Обновление источника видео …',
+            'progress.loading': 'Загрузка {i}/{n} …',
+            'progress.loadingPct': 'Загрузка {i}/{n} … {pct}%',
+            'err.noSource': 'Для этого поста не найдено доступных медиа',
+            'err.rateLimit': 'Лимит запросов (429) – подождите немного и повторите',
+            'err.denied': 'Доступ запрещён ({status})',
+            'err.partial': 'Ошибок: {failed} из {total}: {reason}',
+            'err.loading': 'Ошибка загрузки: {reason}',
+            'err.unknown': 'неизвестная ошибка',
+            'err.cancelled': 'Загрузка отменена',
+            'err.clickAgain': 'Диалогу сохранения нужен новый клик – нажмите кнопку ещё раз',
+            'err.broadcastTs': 'Трансляция найдена. Нажмите ещё раз, чтобы сохранить её как .ts',
+            'err.timeout': 'Нет ответа (тайм-аут)',
+            'err.network': 'Сетевая ошибка',
+            'err.connect': 'Tampermonkey заблокировал запрос (домен не разрешён)',
+            'err.gmNotEnabled': 'Загрузки Tampermonkey выключены – Настройки → Загрузки → режим «Browser API»',
+            'err.gmNotPermitted': 'Нет разрешения на загрузку – разрешите загрузки для Tampermonkey или смените режим',
+            'err.gmNotWhitelisted': 'Тип файла не входит в белый список загрузок Tampermonkey',
+            'err.gmNotSucceeded': 'Не удалось начать загрузку'
+        }
+    };
+    var LANG_ORDER = ['auto', 'en', 'de', 'ru'];
+    var LANG_KEY = 'xloader-lang';
+
+    function browserLang() {
+        var list = [];
+        try {
+            if (typeof navigator !== 'undefined' && navigator) {
+                if (navigator.languages && navigator.languages.length) list = Array.prototype.slice.call(navigator.languages);
+                else if (navigator.language) list = [navigator.language];
+            }
+        } catch (e) { /* ignore */ }
+        for (var i = 0; i < list.length; i++) {
+            var code = String(list[i] || '').toLowerCase().slice(0, 2);
+            if (I18N[code]) return code;
+        }
+        return 'en';
+    }
+    function getLangSetting() {
+        try {
+            var v = localStorage.getItem(LANG_KEY);
+            return LANG_ORDER.indexOf(v) !== -1 ? v : 'auto';
+        } catch (e) { return 'auto'; }
+    }
+    function resolveLang(setting) {
+        return setting === 'auto' ? browserLang() : setting;
+    }
+    var LANG = resolveLang(getLangSetting());
+
+    function t(key, vars) {
+        var table = I18N[LANG] || I18N.en;
+        var text = table[key] || I18N.en[key] || key;
+        return text.replace(/\{(\w+)\}/g, function (m, name) {
+            return (vars && Object.prototype.hasOwnProperty.call(vars, name)) ? String(vars[name]) : m;
+        });
+    }
+
+    // Bekannte (deutsche) Fehlertexte für die Anzeige übersetzen. Technische
+    // Detailfehler (HLS/MP4-Interna) bleiben unverändert als Diagnose.
+    var ERROR_PATTERNS = [
+        [/^Download (vom Benutzer )?abgebrochen$/, 'err.cancelled'],
+        [/HLS-Dateiauswahl benötigt einen neuen Klick|Dateiauswahl erforderlich \(erneut klicken\)/, 'err.clickAgain'],
+        [/^Broadcast-Quelle ermittelt/, 'err.broadcastTs'],
+        [/^GM_download: not_enabled/, 'err.gmNotEnabled'],
+        [/^GM_download: not_permitted/, 'err.gmNotPermitted'],
+        [/^GM_download: not_whitelisted/, 'err.gmNotWhitelisted'],
+        [/^GM_download: not_succeeded/, 'err.gmNotSucceeded'],
+        [/Zugriff nicht erlaubt|Domain gesperrt/, 'err.connect'],
+        [/Timeout/, 'err.timeout'],
+        [/Netzwerkfehler|Netzwerk-\/CORS-Fehler/, 'err.network'],
+        [/^unbekannter Fehler$/, 'err.unknown']
+    ];
+    function localizeError(message) {
+        var text = String(message == null ? '' : message);
+        if (!text) return t('err.unknown');
+        for (var i = 0; i < ERROR_PATTERNS.length; i++) {
+            if (ERROR_PATTERNS[i][0].test(text)) return t(ERROR_PATTERNS[i][1]);
+        }
+        return text;
+    }
+
+    // ============================ Sprache Ende =============================
 
     function downloadAbortError() {
         var e = new Error('Download vom Benutzer abgebrochen');
@@ -2530,23 +2720,79 @@
         log.info('Medien-Cache geleert (' + before + ' Einträge entfernt).');
     }
 
+    // Tampermonkey zeigt Menütexte statisch an. Nach jeder Änderung werden die
+    // Einträge neu registriert, damit Beschriftung und Zustand stimmen.
+    var menuIds = [];
+    function refreshMenu() {
+        if (typeof GM_unregisterMenuCommand === 'function') {
+            for (var i = 0; i < menuIds.length; i++) {
+                try { GM_unregisterMenuCommand(menuIds[i]); } catch (e) { /* ignore */ }
+            }
+            menuIds = [];
+            setupMenu();
+        }
+    }
+
+    function addMenu(label, fn) {
+        var id = GM_registerMenuCommand(label, fn);
+        if (id != null) menuIds.push(id);
+    }
+
+    function cycleLanguage() {
+        var current = getLangSetting();
+        var next = LANG_ORDER[(LANG_ORDER.indexOf(current) + 1) % LANG_ORDER.length];
+        try { localStorage.setItem(LANG_KEY, next); } catch (e) { /* ignore */ }
+        LANG = resolveLang(next);
+        relabelButtons();
+        refreshMenu();
+    }
+
+    /** Beschriftung vorhandener Buttons nach einem Sprachwechsel anpassen. */
+    function relabelButtons() {
+        var btns = document.querySelectorAll('button[' + CONFIG.btnAttribute + ']');
+        for (var i = 0; i < btns.length; i++) {
+            btns[i].setAttribute('aria-label', t('btn.download'));
+            if (!runningDownloads.get(btns[i])) btns[i].title = t('btn.download');
+        }
+    }
+
+    function showNotice(message) {
+        var old = document.getElementById('xloader-notice');
+        if (old) old.remove();
+        var box = document.createElement('div');
+        box.id = 'xloader-notice';
+        box.setAttribute('role', 'status');
+        box.style.cssText = 'position:fixed;right:20px;bottom:24px;max-width:min(460px,90vw);' +
+            'padding:10px 14px;background:#25292f;color:white;border:1px solid #637082;' +
+            'border-radius:10px;font:14px/1.45 system-ui,sans-serif;z-index:2147483647;' +
+            'box-shadow:0 6px 24px #0005;';
+        box.textContent = 'xLoader: ' + message;
+        document.body.appendChild(box);
+        setTimeout(function () { if (box.parentNode) box.remove(); }, 3000);
+    }
+
     function setupMenu() {
         if (typeof GM_registerMenuCommand !== 'function') return;
-        GM_registerMenuCommand(
-            'Speichern unter: ' + (saveAsMode === 'first' ? 'nur erstes Medium (klicken → alle)' : 'alle Medien (klicken → nur erstes)'),
-            toggleSaveAsMode
-        );
-        GM_registerMenuCommand('Medien-Cache leeren', clearMediaCache);
-        GM_registerMenuCommand('Dateinamen-Muster ändern: ' + getFilenameTemplate(), function () {
-            var t = prompt(
-                'Dateinamen-Muster (Platzhalter: {handle} {id} {index} {ext} {date} {time} {type}):',
-                getFilenameTemplate()
-            );
-            if (t !== null && t.trim()) {
-                setFilenameTemplate(t.trim());
+        addMenu(t(saveAsMode === 'first' ? 'menu.saveAsFirst' : 'menu.saveAsAll'), function () {
+            toggleSaveAsMode();
+            refreshMenu();
+        });
+        addMenu(t('menu.clearCache'), function () {
+            clearMediaCache();
+            showNotice(t('notice.cacheCleared'));
+        });
+        addMenu(t('menu.template', { template: getFilenameTemplate() }), function () {
+            var value = prompt(t('prompt.template'), getFilenameTemplate());
+            if (value !== null && value.trim()) {
+                setFilenameTemplate(value.trim());
                 log.info('Dateinamen-Muster: ' + getFilenameTemplate());
+                refreshMenu();
             }
         });
+        var setting = getLangSetting();
+        var langName = setting === 'auto' ?
+            t('lang.auto', { name: I18N[LANG]['lang.name'] }) : I18N[setting]['lang.name'];
+        addMenu(t('menu.language', { name: langName }), cycleLanguage);
     }
 
     // ============================ Button-Verhalten =========================
@@ -2559,7 +2805,7 @@
         btn.disabled = false;
         if (busy) btn.setAttribute('aria-busy', 'true');
         else btn.removeAttribute('aria-busy');
-        btn.title = busy ? 'Download läuft – erneut klicken zum Abbrechen' : 'Medien herunterladen';
+        btn.title = busy ? t('btn.busy') : t('btn.download');
     }
     function closeCancelPopup(task) {
         if (!task || !task.popup) return;
@@ -2570,12 +2816,12 @@
         var popup = document.createElement('div');
         popup.className = 'xloader-cancel-popup';
         popup.setAttribute('role', 'dialog');
-        popup.setAttribute('aria-label', 'Download abbrechen?');
+        popup.setAttribute('aria-label', t('cancel.title'));
         popup.style.cssText = 'position:fixed;z-index:2147483646;padding:12px 14px;' +
             'min-width:205px;background:#20262d;color:#fff;border:1px solid #637082;' +
             'border-radius:11px;box-shadow:0 6px 26px #0007;font:14px/1.5 system-ui,sans-serif;';
         var caption = document.createElement('div');
-        caption.textContent = 'Download abbrechen?';
+        caption.textContent = t('cancel.title');
         caption.style.cssText = 'margin-bottom:10px;font-weight:600;';
         popup.appendChild(caption);
         var actions = document.createElement('div');
@@ -2587,8 +2833,8 @@
                 'font:600 13px system-ui,sans-serif;cursor:pointer;background:' + bg + ';color:#fff;';
             return el;
         }
-        var yes = makeButton('Ja', '#c93543');
-        var no = makeButton('Nein', '#4d5968');
+        var yes = makeButton(t('cancel.yes'), '#c93543');
+        var no = makeButton(t('cancel.no'), '#4d5968');
         actions.appendChild(no); actions.appendChild(yes);
         popup.appendChild(actions);
         var cleanup = function () {
@@ -3156,7 +3402,7 @@
             if (selectedFile && usedFastItems && items.length &&
                 (items[0].ext === 'mp4' || items[0].ext === 'ts') &&
                 !isTweetDetailView(tweetId)) {
-                setTaskProgress(task, '…', 'Aktualisiere Videoquelle …');
+                setTaskProgress(task, '…', t('progress.refresh'));
                 var refreshed = await loadItemsLive(tweetId, task.signal);
                 ensureNotCancelled(task.signal);
                 if (refreshed.items && refreshed.items.length) {
@@ -3192,11 +3438,11 @@
 
             ensureNotCancelled(task.signal);
             if (!items.length) {
-                errorMessage = 'Keine abrufbare Medienquelle gefunden (auch Broadcast geprueft)';
+                errorMessage = t('err.noSource');
                 if (apiStatus === 429) {
-                    errorMessage = 'Rate-Limit (429) - kurz warten, dann erneut versuchen';
+                    errorMessage = t('err.rateLimit');
                 } else if (apiStatus === 401 || apiStatus === 403) {
-                    errorMessage = 'Zugriff verweigert (' + apiStatus + ')';
+                    errorMessage = t('err.denied', { status: apiStatus });
                 }
                 log.warn('Keine Medien für Tweet ' + tweetId + ' gefunden (Cache + API + DOM). API-Status: ' + apiStatus);
             } else {
@@ -3218,7 +3464,7 @@
                         // zuverlässig onprogress oder eine Gesamtgröße. Deshalb
                         // den laufenden Videotransfer sofort neutral anzeigen.
                         if (isVideo) {
-                            setTaskProgress(task, '…', 'Lade ' + (i + 1) + '/' + items.length + ' …');
+                            setTaskProgress(task, '…', t('progress.loading', { i: i + 1, n: items.length }));
                         }
                         var reportProgress = function (progress) {
                             // Badge nur bei Videodateien ab einer Mindestgröße — bei
@@ -3226,7 +3472,7 @@
                             if (!progress || !isVideo) return;
                             var total = Number(progress.total);
                             if (!isFinite(total) || total <= 0) {
-                                setTaskProgress(task, '…', 'Lade ' + (i + 1) + '/' + items.length + ' …');
+                                setTaskProgress(task, '…', t('progress.loading', { i: i + 1, n: items.length }));
                                 return;
                             }
                             if (!progress.segmented && total < CONFIG.progressBadgeMinBytes) {
@@ -3248,7 +3494,7 @@
                             if (typeof pct === 'number' && isFinite(pct)) {
                                 pct = Math.max(0, Math.min(100, Math.round(pct)));
                                 setTaskProgress(task, pct,
-                                    'Lade ' + (i + 1) + '/' + items.length + ' … ' + pct + '%');
+                                    t('progress.loadingPct', { i: i + 1, n: items.length, pct: pct }));
                             }
                         };
                         if (i === 0) {
@@ -3309,12 +3555,12 @@
                 prefetchSeenAt.delete(tweetId);
 
                 if (failed > 0) {
-                    errorMessage = failed + ' von ' + items.length + ' fehlgeschlagen: ' + firstFailure;
+                    errorMessage = t('err.partial', { failed: failed, total: items.length, reason: localizeError(firstFailure) });
                 }
             }
         } catch (err) {
             if (isCancellation(err, task.signal)) return;
-            errorMessage = 'Fehler beim Laden: ' + ((err && err.message) || 'unbekannter Fehler');
+            errorMessage = t('err.loading', { reason: localizeError(err && err.message) });
             log.error('Download-Ablauf fehlgeschlagen (Tweet ' + tweetId + '): ' + (err && err.message ? err.message : err));
         } finally {
             closeCancelPopup(task);
@@ -3386,8 +3632,8 @@
         if (btn.getAttribute('data-slot') === 'xds-menu-trigger') btn.setAttribute('data-slot', 'xds-button');
         btn.setAttribute(CONFIG.btnAttribute, kind);
         btn.setAttribute('type', 'button');
-        btn.setAttribute('aria-label', 'Medien herunterladen');
-        btn.title = 'Medien herunterladen';
+        btn.setAttribute('aria-label', t('btn.download'));
+        btn.title = t('btn.download');
         btn.classList.add('xloader-btn');
     }
 
@@ -3737,7 +3983,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.44 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.45 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

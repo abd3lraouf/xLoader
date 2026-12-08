@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.49
-// @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, cancel confirmation and filename options.
-// @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung und Dateinamenoptionen.
-// @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены и настройка имён файлов.
+// @version      1.0.50
+// @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, one-click cancel and filename options.
+// @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbrechen per Klick und Dateinamenoptionen.
+// @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, отмена одним кликом и настройка имён файлов.
 // @author       xLoader
 // @license      MIT
 // @homepageURL  https://github.com/abd3lraouf/xLoader
@@ -29,6 +29,14 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.50 (Player synchron, Abbrechen ohne Dialog)
+ *  - Player-Button und Aktionsleisten-Button eines Posts zeigen denselben
+ *    Lauf: Ring, Badge, Haken, Feier – egal welcher geklickt wurde.
+ *  - Abbrechen ohne Dialog: Hover über einen laufenden Download zeigt ein
+ *    rotes × (Ring wird rot), ein Klick bricht sofort ab; der Ring wickelt
+ *    sich grau zurück und "Abgebrochen" steigt auf. Doppelklick-Schutz 0,6 s.
+ *  - Abbruch-Popup (Ja/Nein) entfernt.
+ *
  * xLoader v1.0.49 (Feier & Dateiflug)
  *  - Nach dem Speichern: Konfetti und grüne Schockwelle am Button; eine
  *    Dateikarte (Vorschaubild, Dateityp, bei ZIP gestapelt mit Anzahl) fliegt
@@ -489,6 +497,7 @@
         recheckDelayMs: 2000,
         errorFlashMs: 2500,
         successFlashMs: 2200,
+        cancelGuardMs: 600,
         // Fortschritts-Badge nur bei größeren Videodateien (bei Bildern/
         // kurzen Videos ist die Anzeige sinnlos)
         progressBadgeMinBytes: 5 * 1024 * 1024,
@@ -588,6 +597,30 @@
         '  filter: drop-shadow(0 0 4px rgba(0, 186, 124, .6)); }',
         '.xloader-btn.is-done .xloader-check path { stroke-dashoffset: 0; }',
         '.xloader-btn.is-done { color: rgb(0, 186, 124) !important; }',
+        // Abbrechen: Hover über laufendem Download zeigt ein rotes ×
+        '.xloader-stop { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; pointer-events: none;',
+        '  transform: translate(-50%, -50%) scale(.4) rotate(-90deg); opacity: 0; color: rgb(244, 33, 46);',
+        '  transition: transform .28s cubic-bezier(.2, 1.6, .4, 1), opacity .15s ease; }',
+        '.xloader-player-btn .xloader-stop { width: 16px; height: 16px; }',
+        '.xloader-stop path { stroke-width: 2.6 !important; }',
+        '.xloader-btn[aria-busy="true"]:hover svg.xloader-icon { opacity: 0; transform: scale(.4) rotate(90deg); }',
+        '.xloader-btn[aria-busy="true"]:hover .xloader-stop { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }',
+        '.xloader-btn[aria-busy="true"]:hover .xloader-ring-bar { stroke: rgb(244, 33, 46);',
+        '  filter: drop-shadow(0 0 3px rgba(244, 33, 46, .6)); }',
+        '.xloader-btn[aria-busy="true"]:hover .xloader-ring-track { stroke: rgb(244, 33, 46); opacity: .22; }',
+        // Abgebrochen: Ring wickelt sich grau zurück, Pfeil fällt wieder ein
+        '.xloader-btn.is-cancelled .xloader-ring { opacity: 1; animation: xloader-ring-fade .9s ease forwards; }',
+        '.xloader-btn.is-cancelled .xloader-ring-bar { stroke: rgb(139, 152, 165); stroke-dashoffset: 94.25 !important; filter: none;',
+        '  transition: stroke-dashoffset .6s cubic-bezier(.4, 0, .2, 1), stroke .15s ease; }',
+        '@keyframes xloader-ring-fade { 0%, 55% { opacity: 1; } 100% { opacity: 0; } }',
+        '.xloader-btn.is-cancelled svg.xloader-icon { animation: xloader-drop-in .5s cubic-bezier(.2, 1.5, .4, 1); }',
+        '@keyframes xloader-drop-in { from { transform: translateY(-7px) scale(.6); opacity: 0; } to { transform: none; opacity: 1; } }',
+        '.xloader-float { position: fixed; z-index: 2147483647; pointer-events: none; white-space: nowrap;',
+        '  padding: 4px 10px; border-radius: 9999px; font: 700 12px/1.3 TwitterChirp, -apple-system, "Segoe UI", system-ui, sans-serif;',
+        '  color: rgb(231, 233, 234); background: rgba(39, 44, 48, .92); border: 1px solid rgba(255, 255, 255, .1);',
+        '  box-shadow: 0 6px 18px rgba(0, 0, 0, .4); transform: translate(-50%, -125%); }',
+        '.xloader-float.is-light { color: rgb(15, 20, 25); background: rgba(255, 255, 255, .96); border-color: rgba(0, 0, 0, .1);',
+        '  box-shadow: 0 6px 18px rgba(0, 0, 0, .15); }',
         // Fehler: kurz schütteln
         '.xloader-btn.is-error svg.xloader-icon { animation: xloader-shake .45s ease; }',
         '@keyframes xloader-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-3px); }',
@@ -636,7 +669,7 @@
         '.xloader-toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; transform-origin: left center;',
         '  background: linear-gradient(90deg, rgb(0, 186, 124), rgb(29, 155, 240), rgb(120, 86, 255)); }',
         '@media (prefers-reduced-motion: reduce) {',
-        '  .xloader-btn svg, .xloader-btn svg path, .xloader-ring, .xloader-ring circle, .xloader-check, .xloader-check path, .xloader-progress, .xloader-toast-badge {',
+        '  .xloader-btn svg, .xloader-btn svg path, .xloader-ring, .xloader-ring circle, .xloader-check, .xloader-check path, .xloader-progress, .xloader-toast-badge, .xloader-stop {',
         '    animation: none !important; transition: none !important; }',
         '}',
         '.xloader-wrap.is-error > button > div,',
@@ -713,12 +746,10 @@
             'prompt.template': 'Filename pattern (placeholders: {handle} {id} {index} {ext} {date} {time} {type}):',
             'notice.cacheCleared': 'Media cache cleared.',
             'btn.download': 'Download media',
-            'btn.busy': 'Downloading – click again to cancel',
+            'btn.busy': 'Downloading – click to cancel',
             'btn.saved': 'Saved to Downloads',
             'toast.files': '{n} files',
-            'cancel.title': 'Cancel download?',
-            'cancel.yes': 'Yes',
-            'cancel.no': 'No',
+            'notice.cancelled': 'Cancelled',
             'progress.refresh': 'Refreshing video source …',
             'progress.loading': 'Downloading {i}/{n} …',
             'progress.loadingPct': 'Downloading {i}/{n} … {pct}%',
@@ -745,12 +776,10 @@
             'prompt.template': 'Dateinamen-Muster (Platzhalter: {handle} {id} {index} {ext} {date} {time} {type}):',
             'notice.cacheCleared': 'Medien-Cache geleert.',
             'btn.download': 'Medien herunterladen',
-            'btn.busy': 'Download läuft – erneut klicken zum Abbrechen',
+            'btn.busy': 'Download läuft – klicken zum Abbrechen',
             'btn.saved': 'Im Download-Ordner gespeichert',
             'toast.files': '{n} Dateien',
-            'cancel.title': 'Download abbrechen?',
-            'cancel.yes': 'Ja',
-            'cancel.no': 'Nein',
+            'notice.cancelled': 'Abgebrochen',
             'progress.refresh': 'Aktualisiere Videoquelle …',
             'progress.loading': 'Lade {i}/{n} …',
             'progress.loadingPct': 'Lade {i}/{n} … {pct}%',
@@ -777,12 +806,10 @@
             'prompt.template': 'Шаблон имени файла (подстановки: {handle} {id} {index} {ext} {date} {time} {type}):',
             'notice.cacheCleared': 'Кэш медиа очищен.',
             'btn.download': 'Скачать медиа',
-            'btn.busy': 'Идёт загрузка – нажмите ещё раз для отмены',
+            'btn.busy': 'Идёт загрузка – нажмите для отмены',
             'btn.saved': 'Сохранено в «Загрузки»',
             'toast.files': 'файлов: {n}',
-            'cancel.title': 'Отменить загрузку?',
-            'cancel.yes': 'Да',
-            'cancel.no': 'Нет',
+            'notice.cancelled': 'Отменено',
             'progress.refresh': 'Обновление источника видео …',
             'progress.loading': 'Загрузка {i}/{n} …',
             'progress.loadingPct': 'Загрузка {i}/{n} … {pct}%',
@@ -2930,62 +2957,53 @@
         else btn.removeAttribute('aria-busy');
         btn.title = busy ? t('btn.busy') : t('btn.download');
     }
-    function closeCancelPopup(task) {
-        if (!task || !task.popup) return;
-        if (task.closePopup) task.closePopup();
+    /**
+     * Abbrechen direkt am Button, ohne Dialog: Beim Hover über einen laufenden
+     * Download wird der Pfeil zum roten ×, ein Klick bricht sofort ab. Kurz
+     * nach dem Start (Doppelklick) wird der Klick ignoriert.
+     */
+    function cancelRunningDownload(btn, task) {
+        if (!task || task.signal.aborted) return false;
+        if (Date.now() - (task.startedAt || 0) < (CONFIG.cancelGuardMs || 0)) return false;
+        var buttons = task.buttons && task.buttons.length ? task.buttons.slice() : [btn];
+        task.controller.abort();
+        for (var i = 0; i < buttons.length; i++) {
+            if (buttons[i] && buttons[i].isConnected !== false) flashCancelled(buttons[i]);
+        }
+        floatLabel(btn, t('notice.cancelled'));
+        log.info('Download abgebrochen (Tweet ' + task.tweetId + ').');
+        return true;
     }
-    function showCancelPopup(btn, task) {
-        if (!task || task.signal.aborted || task.popup) return;
-        var popup = document.createElement('div');
-        popup.className = 'xloader-cancel-popup';
-        popup.setAttribute('role', 'dialog');
-        popup.setAttribute('aria-label', t('cancel.title'));
-        popup.style.cssText = 'position:fixed;z-index:2147483646;padding:12px 14px;' +
-            'min-width:205px;background:#20262d;color:#fff;border:1px solid #637082;' +
-            'border-radius:11px;box-shadow:0 6px 26px #0007;font:14px/1.5 system-ui,sans-serif;';
-        var caption = document.createElement('div');
-        caption.textContent = t('cancel.title');
-        caption.style.cssText = 'margin-bottom:10px;font-weight:600;';
-        popup.appendChild(caption);
-        var actions = document.createElement('div');
-        actions.style.cssText = 'display:flex;justify-content:flex-end;gap:8px;';
-        function makeButton(label, bg) {
-            var el = document.createElement('button');
-            el.type = 'button'; el.textContent = label;
-            el.style.cssText = 'border:0;border-radius:7px;padding:7px 15px;' +
-                'font:600 13px system-ui,sans-serif;cursor:pointer;background:' + bg + ';color:#fff;';
-            return el;
+
+    /** Ring wickelt sich grau zurück, der Pfeil fällt wieder ein. */
+    function flashCancelled(btn) {
+        if (!btn || !btn.classList) return;
+        ensureDecor(btn);
+        btn.classList.add('is-cancelled');
+        setTimeout(function () { btn.classList.remove('is-cancelled'); }, 950);
+    }
+
+    /** Kleine Beschriftung, die über dem Button aufsteigt und verblasst. */
+    function floatLabel(btn, text) {
+        if (!btn || !btn.getBoundingClientRect || !document.body) return;
+        var r = btn.getBoundingClientRect();
+        if (!r.width) return;
+        var label = document.createElement('div');
+        label.className = 'xloader-float' + (isLightPage() ? ' is-light' : '');
+        label.textContent = text;
+        label.style.left = (r.left + r.width / 2) + 'px';
+        label.style.top = r.top + 'px';
+        document.body.appendChild(label);
+        if (prefersReducedMotion() || typeof label.animate !== 'function') {
+            setTimeout(function () { label.remove(); }, 1200);
+            return;
         }
-        var yes = makeButton(t('cancel.yes'), '#c93543');
-        var no = makeButton(t('cancel.no'), '#4d5968');
-        actions.appendChild(no); actions.appendChild(yes);
-        popup.appendChild(actions);
-        var cleanup = function () {
-            popup.removeEventListener('keydown', keydown);
-            if (popup.parentNode) popup.remove();
-            if (task.popup === popup) task.popup = null;
-            task.closePopup = null;
-            btn.focus();
-        };
-        function keydown(ev) {
-            if (ev.key === 'Escape') { ev.preventDefault(); cleanup(); }
-        }
-        popup.addEventListener('keydown', keydown);
-        popup.addEventListener('click', function (ev) { ev.stopPropagation(); });
-        no.addEventListener('click', function (ev) { ev.stopPropagation(); cleanup(); });
-        yes.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            cleanup();
-            task.controller.abort();
-        });
-        document.body.appendChild(popup);
-        var rect = btn.getBoundingClientRect();
-        var size = popup.getBoundingClientRect();
-        popup.style.left = Math.max(8, Math.min(window.innerWidth - size.width - 8, rect.right - size.width)) + 'px';
-        popup.style.top = (rect.top >= size.height + 12 ? rect.top - size.height - 8 : rect.bottom + 8) + 'px';
-        task.popup = popup;
-        task.closePopup = cleanup;
-        no.focus();
+        fxAnimate(label, [
+            { transform: 'translate(-50%, -60%) scale(.85)', opacity: 0 },
+            { transform: 'translate(-50%, -110%) scale(1)', opacity: 1, offset: 0.18 },
+            { transform: 'translate(-50%, -125%) scale(1)', opacity: 1, offset: 0.75 },
+            { transform: 'translate(-50%, -160%) scale(.96)', opacity: 0 }
+        ], { duration: 1300, easing: 'cubic-bezier(.2, .8, .3, 1)' });
     }
 
     function getWrap(btn) {
@@ -3082,6 +3100,16 @@
             path.setAttribute('pathLength', '1');
             check.appendChild(path);
             host.appendChild(check);
+            var stop = document.createElementNS(SVG_NS, 'svg');
+            stop.setAttribute('class', 'xloader-stop');
+            stop.setAttribute('viewBox', '0 0 24 24');
+            stop.setAttribute('aria-hidden', 'true');
+            ['M7.5 7.5l9 9', 'M16.5 7.5l-9 9'].forEach(function (d) {
+                var line = document.createElementNS(SVG_NS, 'path');
+                line.setAttribute('d', d);
+                stop.appendChild(line);
+            });
+            host.appendChild(stop);
         }
         return ring;
     }
@@ -3435,7 +3463,6 @@
         runningDownloads.delete(btn);
         if (task.buttons) task.buttons = task.buttons.filter(function (item) { return item !== btn; });
         if (task.btn === btn) {
-            closeCancelPopup(task);
             task.btn = task.buttons && task.buttons.length ? task.buttons[task.buttons.length - 1] : null;
         }
         if (resetUi && btn.isConnected !== false) {
@@ -3451,10 +3478,10 @@
         if (!task.buttons) task.buttons = [];
         pruneTaskButtons(task);
         if (task.buttons.indexOf(btn) === -1) task.buttons.push(btn);
-        if (task.btn && task.btn !== btn) closeCancelPopup(task);
         task.btn = btn;
         runningDownloads.set(btn, task);
         setBusy(btn, true);
+        ensureDecor(btn);
         if (task.progressVisible) showProgress(btn, task.progressValue);
         if (task.statusTitle) btn.title = task.statusTitle;
     }
@@ -3832,15 +3859,28 @@
         var active = runningDownloads.get(btn) || runningDownloadsByTweet.get(tweetId);
         if (active) {
             bindRunningDownloadButton(active, btn);
-            showCancelPopup(btn, active);
+            cancelRunningDownload(btn, active);
             return;
         }
         var controller = new AbortController();
-        var task = { controller: controller, signal: controller.signal, popup: null, closePopup: null,
+        var task = { controller: controller, signal: controller.signal, startedAt: Date.now(),
             tweetId: tweetId, btn: null, buttons: [], progressVisible: false,
             progressValue: null, statusTitle: null };
         runningDownloadsByTweet.set(tweetId, task);
         bindRunningDownloadButton(task, btn);
+        // Alle Buttons dieses Posts zeigen denselben Lauf: Aktionsleiste und
+        // Video-Player (bei einem Player-Klick nur der Player dieses Videos).
+        if (tweet && typeof tweet.querySelectorAll === 'function') {
+            var siblings = ownXloaderButtons(tweet);
+            for (var sb = 0; sb < siblings.length; sb++) {
+                var sib = siblings[sb];
+                if (sib === btn) continue;
+                var sibMedia = sib.getAttribute('data-xloader-media');
+                if (mediaId && sib.getAttribute(CONFIG.btnAttribute) === 'player' && sibMedia && sibMedia !== mediaId) continue;
+                bindRunningDownloadButton(task, sib);
+            }
+            task.btn = btn;
+        }
 
         var handle = sanitizeFilenamePart(getHandle(tweet));
         var items = [];
@@ -4060,7 +4100,6 @@
             errorMessage = t('err.loading', { reason: localizeError(err && err.message) });
             log.error('Download-Ablauf fehlgeschlagen (Tweet ' + tweetId + '): ' + (err && err.message ? err.message : err));
         } finally {
-            closeCancelPopup(task);
             if (runningDownloadsByTweet.get(tweetId) === task) runningDownloadsByTweet.delete(tweetId);
             for (var taskButtonIndex = 0; taskButtonIndex < task.buttons.length; taskButtonIndex++) {
                 runningDownloads.delete(task.buttons[taskButtonIndex]);
@@ -4068,13 +4107,14 @@
                 setBusy(task.buttons[taskButtonIndex], false);
             }
         }
-        if (errorMessage) flashError(task.btn || btn, errorMessage);
+        var originBtn = btn.isConnected !== false ? btn : (task.btn || btn);
+        if (errorMessage) flashError(originBtn, errorMessage);
         else if (savedCount > 0) {
             var doneButtons = task.buttons.length ? task.buttons : [btn];
             for (var d = 0; d < doneButtons.length; d++) {
                 if (doneButtons[d].isConnected !== false) flashSuccess(doneButtons[d]);
             }
-            try { celebrateDownload(task.btn || btn, savedInfo, tweetThumb(tweet, mediaId)); }
+            try { celebrateDownload(originBtn, savedInfo, tweetThumb(tweet, mediaId)); }
             catch (e) { log.warn('Animation fehlgeschlagen: ' + (e && e.message)); }
         }
     }
@@ -4277,6 +4317,7 @@
         btn.appendChild(slot);
         markButton(btn, 'player');
         btn.classList.add('xloader-player-btn');
+        btn.setAttribute('data-xloader-media', videoMediaId(video) || '');
         wrap.appendChild(btn);
         // Links neben der Zeitanzeige (erstes Kind der rechten Gruppe)
         cluster.insertBefore(wrap, cluster.firstChild);
@@ -4488,7 +4529,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.49 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.50 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

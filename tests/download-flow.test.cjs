@@ -35,11 +35,13 @@ function fixture(){
 }
 function clickFixture({cached=true,mergeError=false,pending=false,detail=false}={}){
  const f=fixture(),{context:c,state:s,file}=f;let accept;
- Object.assign(c,{location:{pathname:detail?'/author/status/123':'/home'},isMediaUrl(){return true},hlsUrl(){return false},mediaIdOf(url){const m=String(url).match(/(?:amplify_video|ext_tw_video|tweet_video)[^/]*\/([A-Za-z0-9_-]+)/);return m?m[1]:null},renderedTweetMedia(){return []},broadcastFromDom(){return null},CONFIG:{progressBadgeMinBytes:5e6},runningDownloads:new WeakMap(),runningDownloadsByTweet:new Map(),showCancelPopup(){},closeCancelPopup(){},setBusy(b,v){b.disabled=v},getTweetId(){return '123'},getHandle(){return 'author'},sanitizeFilenamePart(v){return v},formatFilename(t,d){return '@'+d.handle+'_'+d.id+'_'+d.index+'.'+d.ext},getFilenameTemplate(){return ''},getCachedItems(){return cached?[{url:'first',ext:'mp4'}]:null},mediaCache:new Map(),prefetchSeen:new Set(),prefetchSeenAt:new Map(),setCachedItems(){},async loadItemsLive(){s.events.push('metadata');return {items:[{url:'first',ext:'mp4'}]}},async mergeDomItems(t,items){s.events.push('merge');if(mergeError)throw Error('merge');return [...items,{url:'second',ext:'png'}]},async downloadSelectedFile(url,file,onProgress){s.events.push({dl:true,url,name:file.name});if(c.__progressEvent&&onProgress)onProgress(c.__progressEvent);const w=await file.createWritable();await w.write(new Uint8Array([1,2,3]));await w.close()},hideProgress(){s.progress.push('hidden')},showProgress(b,value){s.progress.push(value)},flashError(b,msg){s.error=true;s.errorMessage=msg},flashSuccess(){s.done=(s.done||0)+1},setRing(b,v){s.progress.push('ring:'+v)},celebrateDownload(b,info){s.celebrated=info},tweetThumb(){return ''}});
+ Object.assign(c,{location:{pathname:detail?'/author/status/123':'/home'},isMediaUrl(){return true},hlsUrl(){return false},mediaIdOf(url){const m=String(url).match(/(?:amplify_video|ext_tw_video|tweet_video)[^/]*\/([A-Za-z0-9_-]+)/);return m?m[1]:null},renderedTweetMedia(){return []},broadcastFromDom(){return null},CONFIG:{progressBadgeMinBytes:5e6,cancelGuardMs:600,btnAttribute:'data-xloader'},runningDownloads:new WeakMap(),runningDownloadsByTweet:new Map(),showCancelPopup(){},closeCancelPopup(){},setBusy(b,v){b.disabled=v},getTweetId(){return '123'},getHandle(){return 'author'},sanitizeFilenamePart(v){return v},formatFilename(t,d){return '@'+d.handle+'_'+d.id+'_'+d.index+'.'+d.ext},getFilenameTemplate(){return ''},getCachedItems(){return cached?[{url:'first',ext:'mp4'}]:null},mediaCache:new Map(),prefetchSeen:new Set(),prefetchSeenAt:new Map(),setCachedItems(){},async loadItemsLive(){s.events.push('metadata');return {items:[{url:'first',ext:'mp4'}]}},async mergeDomItems(t,items){s.events.push('merge');if(mergeError)throw Error('merge');return [...items,{url:'second',ext:'png'}]},async downloadSelectedFile(url,file,onProgress){s.events.push({dl:true,url,name:file.name});if(c.__progressEvent&&onProgress)onProgress(c.__progressEvent);const w=await file.createWritable();await w.write(new Uint8Array([1,2,3]));await w.close()},hideProgress(){s.progress.push('hidden')},showProgress(b,value){s.progress.push(value)},flashError(b,msg){s.error=true;s.errorMessage=msg},flashSuccess(){s.done=(s.done||0)+1},setRing(b,v){s.progress.push('ring:'+v)},celebrateDownload(b,info){s.celebrated=info},tweetThumb(){return ''},ensureDecor(){},ownXloaderButtons(){return []}});
  s.saved=[];c.saveBlob=(blob,name)=>s.saved.push({name,blob});
  const realSelect=c.selectDownloadFile;
  c.selectDownloadFile=async name=>{s.events.push('file');const mem=await realSelect(name);if(pending)return new Promise(r=>accept=()=>r(mem));return mem};
- vm.runInContext(click,c);return {...f,accept:()=>accept()};
+ vm.runInContext(click,c);vm.runInContext(source.slice(source.indexOf('function cancelRunningDownload('),source.indexOf('function getWrap(')),c);
+ c.flashCancelled=()=>{s.cancelFx=(s.cancelFx||0)+1};c.floatLabel=(b,text)=>{s.floated=text};
+ return {...f,accept:()=>accept()};
 }
 test('no save dialog: selectDownloadFile returns an in-memory file and starts no transfer',async()=>{
  const f=fixture();const file=await f.context.selectDownloadFile('a.mp4');
@@ -161,7 +163,7 @@ test('tweet detail view keeps its rendered source and skips the timeline refresh
  assert.equal(f.state.events.some(e=>e==='metadata'),false);
 });
 test('cache miss resolves metadata before choosing file',async()=>{const f=clickFixture({cached:false});await f.context.onDownloadClick({},{});assert.deepEqual(f.state.events.slice(0,3),['metadata','file','merge'])});
-test('double click while a download runs starts it only once',async()=>{const f=clickFixture({pending:true}),b={};const p=f.context.onDownloadClick({},b);await f.context.onDownloadClick({},b);assert.equal(f.state.events.filter(e=>e==='file').length,1);f.accept();await p;assert.equal(f.state.saved.length,1);assert.equal(b.disabled,false)});
+test('an immediate second click (double-click) neither cancels nor restarts',async()=>{const f=clickFixture({pending:true}),b={};const p=f.context.onDownloadClick({},b);await f.context.onDownloadClick({},b);assert.equal(f.state.events.filter(e=>e==='file').length,1);f.accept();await p;assert.equal(f.state.saved.length,1);assert.equal(b.disabled,false)});
 
 test('video shows indeterminate progress while the size is unknown',async()=>{const f=clickFixture();f.context.__progressEvent={done:1024,total:0};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.some(v=>String(v).includes('NaN')),false)});
 test('large video switches from indeterminate state to percentage',async()=>{const f=clickFixture();f.context.__progressEvent={done:25e6,total:50e6};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.includes(50),true)});
@@ -214,4 +216,23 @@ test('thumbnail URLs are limited to X media hosts and safe characters',()=>{
  assert.equal(ctx.safeThumbUrl('https://pbs.twimg.com/media/a.jpg?name=small'),'https://pbs.twimg.com/media/a.jpg?name=small');
  assert.equal(ctx.safeThumbUrl('https://evil.example/a.jpg'),'');
  assert.equal(ctx.safeThumbUrl('https://pbs.twimg.com/a.jpg") , url("x'),'');
+});
+test('a later click on a running download cancels it at once, with no dialog',async()=>{
+ const f=clickFixture({pending:true}),b={};f.context.CONFIG.cancelGuardMs=0;
+ const p=f.context.onDownloadClick({},b);await f.context.onDownloadClick({},b);f.accept();await p;
+ assert.equal(f.state.saved.length,0);assert.equal(f.state.cancelFx,1);assert.equal(f.state.floated,'Abgebrochen');
+ assert.equal(f.state.done,undefined);assert.equal(f.state.error,undefined);assert.equal(b.disabled,false);
+});
+test('clicking the action bar also drives the player buttons of the post; a player click leaves other players alone',async()=>{
+ const mk=(kind,media)=>({isConnected:true,getAttribute(n){return n==='data-xloader'?kind:(n==='data-xloader-media'?media:null)}});
+ const bar=mk('1',null),p1=mk('player','111'),p2=mk('player','222');
+ const tweet={querySelectorAll(){return[]}};
+ const f=clickFixture({pending:true});f.context.ownXloaderButtons=()=>[bar,p1,p2];
+ const run=f.context.onDownloadClick(tweet,bar);
+ assert.equal(f.context.runningDownloads.has(p1),true);assert.equal(f.context.runningDownloads.has(p2),true);
+ await new Promise(r=>setImmediate(r));f.accept();await run;
+ const g=clickFixture({pending:true});g.context.ownXloaderButtons=()=>[bar,p1,p2];
+ const run2=g.context.onDownloadClick(tweet,p1,'111');
+ assert.equal(g.context.runningDownloads.has(bar),true);assert.equal(g.context.runningDownloads.has(p2),false);
+ await new Promise(r=>setImmediate(r));g.accept();await run2;
 });

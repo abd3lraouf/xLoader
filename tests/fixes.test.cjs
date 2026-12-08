@@ -339,15 +339,18 @@ const sleep = ms => new Promise(r => realSetTimeout(r, ms));
   // ===== F8–F10: onDownloadClick — Fehlerfreigabe, Statuszuordnung, Doppelklick =====
   const B_click = slice('function pruneTaskButtons', 'function normBase') +
     '\n' + slice('async function onDownloadClick', '// ============================ Button-Injektion');
-  eval(`var saveAsMode = 'first';
-async function selectDownloadFile() { return null; } // Picker tested separately
+  eval(`function memoryFile(name, bundle) { return { name: name, bundle: bundle || null }; } // Dateispeicher separat getestet
+async function selectDownloadFile(name) { return memoryFile(name); }
+function saveBlob() {}
+function mimeForName() { return ''; }
+function buildZip() { return null; }
 var lastApiStatus = null; // nur für die Altfassung (v1.0.23) nötig
 var flashMessages = []; var downloads = [];
 function setBusy(btn, busy) { btn.disabled = busy; }
 function hideProgress() {}
 function showProgress() {}
 function flashError(btn, msg) { flashMessages.push(msg); }
-function downloadUrl(url, name, saveAs, onProgress) { downloads.push(name); return Promise.resolve(); }
+function downloadSelectedFile(url, file, onProgress) { downloads.push(file.name); return Promise.resolve(); }
 function hlsUrl() { return false; }
 function formatFilename() { return 'f'; }
 function getFilenameTemplate() { return 't'; }

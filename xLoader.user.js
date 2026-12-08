@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.45
-// @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Fast file selection before streaming, reliable media resolution in timelines and individual posts, progress, cancel confirmation, GM_download fallback and filename options.
-// @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Schnelle Dateiauswahl vor dem Streaming, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung, GM_download-Fallback und Dateinamenoptionen.
-// @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Быстрый выбор файла до потоковой передачи, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены, резервный GM_download и настройка имён файлов.
+// @version      1.0.46
+// @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, cancel confirmation and filename options.
+// @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung und Dateinamenoptionen.
+// @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены и настройка имён файлов.
 // @author       xLoader
 // @license      MIT
 // @homepageURL  https://github.com/abd3lraouf/xLoader
@@ -13,7 +13,6 @@
 // @downloadURL  https://raw.githubusercontent.com/abd3lraouf/xLoader/main/xLoader.user.js
 // @match        https://x.com/*
 // @match        https://twitter.com/*
-// @grant        GM_download
 // @grant        GM_addStyle
 // @grant        GM_xmlhttpRequest
 // @grant        GM_registerMenuCommand
@@ -30,6 +29,17 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.46 (Downloads ohne Dialog)
+ *  - Kein "Speichern unter"-Dialog mehr: Jede Datei (Bild, MP4, HLS) wird
+ *    im Speicher zusammengesetzt, auf Vollständigkeit geprüft und danach
+ *    über einen Blob-Link direkt im Download-Ordner gespeichert.
+ *  - GM_download entfernt: Im Tampermonkey-Standardmodus wartete es auf eine
+ *    versteckte Berechtigungsseite und lief nie zu Ende.
+ *  - Mehrere Medien eines Posts werden als ein ZIP gespeichert: Chrome lässt
+ *    pro Klick nur einen automatischen Download zu und verwirft weitere still.
+ *  - HLS-/Broadcast-Endung (.ts statt .mp4) wird automatisch korrigiert,
+ *    kein zweiter Klick mehr nötig. Menüpunkt "Speichern unter" entfernt.
+ *
  * xLoader v1.0.45 (Sprache, Menü, Fork)
  *  - Sichtbare Texte (Tampermonkey-Menü, Buttons, Tooltips, Abbruch-Popup,
  *    Fortschritt, Fehlermeldungen) folgen der Browsersprache: Englisch,
@@ -462,7 +472,6 @@
         logPrefix: '[xLoader]',
         btnAttribute: 'data-xloader',
         // Speichern-Dialog-Modus (persistiert): 'first' (nur erstes Medium) | 'all'
-        saveAsModeKey: 'xloader-saveas-mode',
         // Dateinamen-Muster (persistiert), Platzhalter:
         // {handle} {id} {index} {ext} {date} {time} {type}
         filenameTemplateKey: 'xloader-filename-template',
@@ -568,8 +577,6 @@
         en: {
             'lang.name': 'English',
             'lang.auto': 'Auto ({name})',
-            'menu.saveAsFirst': 'Save dialog: first file only (click → every file)',
-            'menu.saveAsAll': 'Save dialog: every file (click → first file only)',
             'menu.clearCache': 'Clear media cache',
             'menu.template': 'Change filename pattern: {template}',
             'menu.language': 'Language: {name} (click to change)',
@@ -592,19 +599,14 @@
             'err.cancelled': 'Download cancelled',
             'err.clickAgain': 'The save dialog needs a fresh click – click the button again',
             'err.broadcastTs': 'Broadcast found. Click again to save it as .ts',
+            'err.incomplete': 'The download was incomplete – click again',
             'err.timeout': 'No response (timeout)',
             'err.network': 'Network error',
-            'err.connect': 'Tampermonkey blocked the request (domain not allowed)',
-            'err.gmNotEnabled': 'Tampermonkey downloads are off – set Settings → Downloads → Download Mode to "Browser API"',
-            'err.gmNotPermitted': 'No download permission – allow downloads for Tampermonkey or change its Download Mode',
-            'err.gmNotWhitelisted': 'This file type is not on Tampermonkey\'s download whitelist',
-            'err.gmNotSucceeded': 'The download could not be started'
+            'err.connect': 'Tampermonkey blocked the request (domain not allowed)'
         },
         de: {
             'lang.name': 'Deutsch',
             'lang.auto': 'Automatisch ({name})',
-            'menu.saveAsFirst': 'Speichern unter: nur erstes Medium (klicken → alle)',
-            'menu.saveAsAll': 'Speichern unter: alle Medien (klicken → nur erstes)',
             'menu.clearCache': 'Medien-Cache leeren',
             'menu.template': 'Dateinamen-Muster ändern: {template}',
             'menu.language': 'Sprache: {name} (klicken zum Wechseln)',
@@ -627,19 +629,14 @@
             'err.cancelled': 'Download abgebrochen',
             'err.clickAgain': 'Der Speicherdialog braucht einen neuen Klick – bitte erneut klicken',
             'err.broadcastTs': 'Broadcast gefunden. Erneut klicken, um ihn als .ts zu speichern',
+            'err.incomplete': 'Download unvollständig – erneut klicken',
             'err.timeout': 'Keine Antwort (Timeout)',
             'err.network': 'Netzwerkfehler',
-            'err.connect': 'Tampermonkey hat die Anfrage blockiert (Domain nicht erlaubt)',
-            'err.gmNotEnabled': 'Tampermonkey-Downloads sind aus – Einstellungen → Downloads → Download-Modus auf „Browser-API“ stellen',
-            'err.gmNotPermitted': 'Keine Download-Berechtigung – Downloads für Tampermonkey erlauben oder Download-Modus ändern',
-            'err.gmNotWhitelisted': 'Dateityp steht nicht auf Tampermonkeys Download-Whitelist',
-            'err.gmNotSucceeded': 'Der Download konnte nicht gestartet werden'
+            'err.connect': 'Tampermonkey hat die Anfrage blockiert (Domain nicht erlaubt)'
         },
         ru: {
             'lang.name': 'Русский',
             'lang.auto': 'Авто ({name})',
-            'menu.saveAsFirst': 'Диалог сохранения: только первый файл (нажмите → все)',
-            'menu.saveAsAll': 'Диалог сохранения: каждый файл (нажмите → только первый)',
             'menu.clearCache': 'Очистить кэш медиа',
             'menu.template': 'Изменить шаблон имени файла: {template}',
             'menu.language': 'Язык: {name} (нажмите, чтобы сменить)',
@@ -662,13 +659,10 @@
             'err.cancelled': 'Загрузка отменена',
             'err.clickAgain': 'Диалогу сохранения нужен новый клик – нажмите кнопку ещё раз',
             'err.broadcastTs': 'Трансляция найдена. Нажмите ещё раз, чтобы сохранить её как .ts',
+            'err.incomplete': 'Загрузка не завершена – нажмите ещё раз',
             'err.timeout': 'Нет ответа (тайм-аут)',
             'err.network': 'Сетевая ошибка',
-            'err.connect': 'Tampermonkey заблокировал запрос (домен не разрешён)',
-            'err.gmNotEnabled': 'Загрузки Tampermonkey выключены – Настройки → Загрузки → режим «Browser API»',
-            'err.gmNotPermitted': 'Нет разрешения на загрузку – разрешите загрузки для Tampermonkey или смените режим',
-            'err.gmNotWhitelisted': 'Тип файла не входит в белый список загрузок Tampermonkey',
-            'err.gmNotSucceeded': 'Не удалось начать загрузку'
+            'err.connect': 'Tampermonkey заблокировал запрос (домен не разрешён)'
         }
     };
     var LANG_ORDER = ['auto', 'en', 'de', 'ru'];
@@ -713,11 +707,8 @@
         [/^Download (vom Benutzer )?abgebrochen$/, 'err.cancelled'],
         [/HLS-Dateiauswahl benötigt einen neuen Klick|Dateiauswahl erforderlich \(erneut klicken\)/, 'err.clickAgain'],
         [/^Broadcast-Quelle ermittelt/, 'err.broadcastTs'],
-        [/^GM_download: not_enabled/, 'err.gmNotEnabled'],
-        [/^GM_download: not_permitted/, 'err.gmNotPermitted'],
-        [/^GM_download: not_whitelisted/, 'err.gmNotWhitelisted'],
-        [/^GM_download: not_succeeded/, 'err.gmNotSucceeded'],
         [/Zugriff nicht erlaubt|Domain gesperrt/, 'err.connect'],
+        [/^Download unvollständig|^Download: leere Datei/, 'err.incomplete'],
         [/Timeout/, 'err.timeout'],
         [/Netzwerkfehler|Netzwerk-\/CORS-Fehler/, 'err.network'],
         [/^unbekannter Fehler$/, 'err.unknown']
@@ -1236,7 +1227,9 @@
             ensureNotCancelled(signal);
             var playlist = await hlsResolve(url, signal);
             var actualExt = playlist.transportStream ? 'ts' : 'mp4';
-            if (expectedExt && expectedExt.toLowerCase() !== actualExt) {
+            if (expectedExt && expectedExt.toLowerCase() !== actualExt && file && file.inMemory) {
+                file.name = renameExt(file.name, actualExt);
+            } else if (expectedExt && expectedExt.toLowerCase() !== actualExt) {
                 var mismatch = new Error('HLS: tatsächlicher Container .' + actualExt +
                     ' stimmt nicht mit .' + expectedExt + ' überein; erneut speichern');
                 mismatch.code = 'HLS_CONTAINER_MISMATCH';
@@ -2308,28 +2301,153 @@
 
     // ============================ Download-Mechanismus ====================
 
-    /**
-     * Dateiauswahl vor dem Datentransfer. Der Picker muss
-     * innerhalb der Benutzeraktivierung aufgerufen werden; deshalb vor dem
-     * asynchronen DOM-/Video-Merge. Ohne API/Benutzeraktivierung bleibt der
-     * bestehende GM_download-Pfad erhalten. Abbrechen startet keinen Download.
-     */
+    // Kein "Speichern unter"-Dialog: jede Datei wird im Speicher
+    // zusammengesetzt, geprüft und erst danach als Blob-Download direkt im
+    // Download-Ordner des Browsers gespeichert. GM_download hängt im
+    // Standardmodus an einer versteckten Tampermonkey-Berechtigungsseite;
+    // ein Download über einen Link der Seite braucht keine Berechtigung.
     async function selectDownloadFile(filename) {
-        if (typeof window.showSaveFilePicker !== 'function' ||
-            (navigator.userActivation && !navigator.userActivation.isActive)) return null;
-        try {
-            // Tampermonkeys window ist ein Proxy. Der native Aufruf benötigt
-            // als Receiver das echte Window aus dem DOM (sonst TypeError:
-            // Illegal invocation). Kein zusätzlicher unsafeWindow-Grant nötig.
-            return await window.showSaveFilePicker.call(document.defaultView, { suggestedName: filename });
-        } catch (err) {
-            if (err.name === 'AbortError') throw err;
-            if (err.name === 'SecurityError' || err.name === 'NotSupportedError' || err.name === 'TypeError') {
-                log.warn('Direkte Dateiauswahl nicht verfügbar; verwende GM_download.');
-                return null;
+        return memoryFile(filename);
+    }
+
+    var MIME_BY_EXT = { mp4: 'video/mp4', ts: 'video/mp2t', jpg: 'image/jpeg', jpeg: 'image/jpeg',
+        png: 'image/png', gif: 'image/gif', webp: 'image/webp' };
+    function mimeForName(name) {
+        var m = /\.([a-z0-9]+)$/i.exec(String(name || ''));
+        return (m && MIME_BY_EXT[m[1].toLowerCase()]) || 'application/octet-stream';
+    }
+    function renameExt(name, ext) {
+        return String(name).replace(/\.[a-z0-9]+$/i, '') + '.' + ext;
+    }
+
+    function saveBlob(blob, filename) {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
+        a.style.display = 'none';
+        // Den Klick nicht bis zum Link-Router von X durchreichen.
+        a.addEventListener('click', function (ev) { ev.stopPropagation(); });
+        (document.body || document.documentElement).appendChild(a);
+        try { a.click(); } finally { a.remove(); }
+        // Chrome liest den Blob beim Start des Downloads; danach freigeben.
+        setTimeout(function () { URL.revokeObjectURL(url); }, 120000);
+    }
+
+    var CRC_TABLE = null;
+    function crc32Update(crc, bytes) {
+        if (!CRC_TABLE) {
+            CRC_TABLE = new Uint32Array(256);
+            for (var n = 0; n < 256; n++) {
+                var c = n;
+                for (var k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+                CRC_TABLE[n] = c >>> 0;
             }
-            throw err;
         }
+        for (var i = 0; i < bytes.length; i++) crc = CRC_TABLE[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+        return crc >>> 0;
+    }
+
+    /**
+     * ZIP ohne Kompression (Medien sind bereits komprimiert). entries:
+     * [{ name, parts: Uint8Array[], size }]. Gleiche Namen werden nummeriert.
+     */
+    function buildZip(entries, now) {
+        var date = now || new Date();
+        var dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (Math.floor(date.getSeconds() / 2));
+        var dosDate = ((Math.max(1980, date.getFullYear()) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+        var encoder = new TextEncoder();
+        var out = [];
+        var central = [];
+        var offset = 0;
+        var used = {};
+        entries.forEach(function (entry) {
+            var name = entry.name;
+            for (var dup = 2; used[name.toLowerCase()]; dup++) name = entry.name.replace(/(\.[^.]+)?$/, '_' + dup + '$1');
+            used[name.toLowerCase()] = true;
+            var nameBytes = encoder.encode(name);
+            var crc = 0xFFFFFFFF;
+            entry.parts.forEach(function (part) { crc = crc32Update(crc, part); });
+            crc = (crc ^ 0xFFFFFFFF) >>> 0;
+            var local = new DataView(new ArrayBuffer(30));
+            local.setUint32(0, 0x04034b50, true);
+            local.setUint16(4, 20, true);
+            local.setUint16(6, 0x0800, true); // UTF-8-Dateinamen
+            local.setUint16(8, 0, true);
+            local.setUint16(10, dosTime, true);
+            local.setUint16(12, dosDate, true);
+            local.setUint32(14, crc, true);
+            local.setUint32(18, entry.size, true);
+            local.setUint32(22, entry.size, true);
+            local.setUint16(26, nameBytes.length, true);
+            local.setUint16(28, 0, true);
+            out.push(new Uint8Array(local.buffer), nameBytes);
+            entry.parts.forEach(function (part) { out.push(part); });
+            var cd = new DataView(new ArrayBuffer(46));
+            cd.setUint32(0, 0x02014b50, true);
+            cd.setUint16(4, 20, true);
+            cd.setUint16(6, 20, true);
+            cd.setUint16(8, 0x0800, true);
+            cd.setUint16(10, 0, true);
+            cd.setUint16(12, dosTime, true);
+            cd.setUint16(14, dosDate, true);
+            cd.setUint32(16, crc, true);
+            cd.setUint32(20, entry.size, true);
+            cd.setUint32(24, entry.size, true);
+            cd.setUint16(28, nameBytes.length, true);
+            cd.setUint32(42, offset, true);
+            central.push(new Uint8Array(cd.buffer), nameBytes);
+            offset += 30 + nameBytes.length + entry.size;
+            if (offset > 0xFFFFFFFF) throw new Error('ZIP: größer als 4 GB');
+        });
+        var cdSize = 0;
+        central.forEach(function (part) { cdSize += part.length; });
+        var end = new DataView(new ArrayBuffer(22));
+        end.setUint32(0, 0x06054b50, true);
+        end.setUint16(8, entries.length, true);
+        end.setUint16(10, entries.length, true);
+        end.setUint32(12, cdSize, true);
+        end.setUint32(16, offset, true);
+        return new Blob(out.concat(central, [new Uint8Array(end.buffer)]), { type: 'application/zip' });
+    }
+
+    function memoryFile(filename, bundle) {
+        var file = { name: filename, inMemory: true, saved: false, size: 0, bundle: bundle || null };
+        file.createWritable = async function () {
+            var parts = [];
+            var size = 0;
+            var closed = false;
+            return {
+                write: async function (chunk) {
+                    if (closed) throw new Error('Download: Datei bereits geschlossen');
+                    var bytes = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
+                    parts.push(bytes);
+                    size += bytes.byteLength;
+                },
+                close: async function () {
+                    if (closed) return;
+                    closed = true;
+                    if (!size) throw new Error('Download: leere Datei');
+                    file.size = size;
+                    if (file.bundle) {
+                        // Mehrere Medien: Chrome erlaubt pro Klick nur einen
+                        // automatischen Download, weitere verwirft es still.
+                        // Deshalb sammeln und am Ende als ein ZIP speichern.
+                        file.bundle.push({ name: file.name, parts: parts, size: size });
+                    } else {
+                        saveBlob(new Blob(parts, { type: mimeForName(file.name) }), file.name);
+                    }
+                    parts = [];
+                    file.saved = true;
+                },
+                abort: async function () {
+                    closed = true;
+                    parts = [];
+                }
+            };
+        };
+        return file;
     }
 
     function mediaTotalFromHeaders(headers) {
@@ -2532,138 +2650,7 @@
         }
     }
 
-    /**
-     * Bestehender Browser-Download für weitere Medien und Browser ohne Picker.
-     * saveAs fordert einen Dialog an; wann er sichtbar wird, bestimmt der
-     * Browser/Downloadmodus (im Standardmodus ggf. erst nach dem Transfer).
-     */
-    function downloadUrl(url, filename, saveAs, onProgress, signal) {
-        if (!isMediaUrl(url) || hlsUrl(url)) return Promise.reject(new Error('Download: unzulässige direkte Medienadresse'));
-        ensureNotCancelled(signal);
-        return new Promise(function (resolve, reject) {
-            var settled = false;
-            var handle = null;
-            var cleanupAbort = function () {};
-            var lastActivity = Date.now();
-            // 5 Minuten Stillstand statt starrer 65 s: der native Modus liefert
-            // keinen onprogress, ein laufender 5-MB-Download über 75 s darf
-            // nicht abgebrochen werden. Mit onprogress wird der Timer bei
-            // jedem Fortschritt zurückgesetzt.
-            var watchdogMs = 5 * 60 * 1000;
-            var timer = null;
-
-            function fail(message) {
-                if (settled) return;
-                settled = true;
-                if (timer) clearTimeout(timer);
-                cleanupAbort();
-                try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (e) {}
-                reject(new Error(message));
-            }
-
-            // Watchdog nur bei fehlender Aktivität: Ein laufender Download, der
-            // Fortschritt meldet, darf nicht an einer starren Gesamtgrenze
-            // scheitern. Ohne Download-Berechtigung hängt GM_download dagegen
-            // ohne Callback; dann greift der Timer nach watchdogMs.
-            function arm() {
-                if (timer) clearTimeout(timer);
-                timer = setTimeout(function () {
-                    if (settled) return;
-                    if (Date.now() - lastActivity < watchdogMs) { arm(); return; }
-                    fail('GM_download: keine Antwort/Fortschritt (Timeout)');
-                }, watchdogMs);
-            }
-            arm();
-
-            function settle(fn) {
-                return function (arg) {
-                    if (settled) return;
-                    settled = true;
-                    if (timer) clearTimeout(timer);
-                    cleanupAbort();
-                    fn(arg);
-                };
-            }
-
-            var opts = {
-                url: url,
-                name: filename,
-                saveAs: saveAs,
-                // Kein starrer Gesamt-Timeout: der Fortschritts-Watchdog unten
-                // übernimmt die Überwachung (große Videos können länger dauern).
-                timeout: 0,
-                onload: settle(function () {
-                    resolve();
-                }),
-                onerror: settle(function (err) {
-                    var reason = err && err.error ? err.error : 'unbekannter Fehler';
-                    var hint = '';
-                    if (reason === 'not_enabled') hint = ' – Tampermonkey-Download ist deaktiviert (Download-Modus auf Nativ stellen)';
-                    else if (reason === 'not_permitted') hint = ' – keine Download-Berechtigung (Modus Nativ oder Berechtigung erteilen)';
-                    else if (reason === 'not_whitelisted') hint = ' – Dateiendung ist in Tampermonkey nicht erlaubt';
-                    else if (reason === 'not_succeeded') hint = ' – Download konnte nicht gestartet werden';
-                    reject(new Error('GM_download: ' + reason + hint));
-                }),
-                ontimeout: settle(function () {
-                    reject(new Error('GM_download: Timeout'));
-                })
-            };
-            if (typeof onProgress === 'function') {
-                opts.onprogress = function (progress) {
-                    if (settled || (signal && signal.aborted)) return;
-                    lastActivity = Date.now();
-                    onProgress(progress);
-                };
-            }
-            cleanupAbort = onDownloadAbort(signal, function () {
-                if (settled) return;
-                settled = true;
-                if (timer) clearTimeout(timer);
-                cleanupAbort();
-                try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (_) {}
-                reject(downloadAbortError());
-            });
-            if (signal && signal.aborted) {
-                fail('Download abgebrochen');
-                return;
-            }
-            try {
-                handle = GM_download(opts);
-                if (signal && signal.aborted) {
-                    try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (_) {}
-                }
-            } catch (err) {
-                fail('GM_download: ' + (err && err.message ? err.message : String(err)));
-            }
-        });
-    }
-
     // ============================ Menü & Konfiguration ====================
-
-    // 'first' = nur erstes Medium bekommt den "Speichern unter"-Dialog
-    // 'all'   = jedes Medium bekommt einen eigenen Dialog (früheres Verhalten)
-    var saveAsMode = getSaveAsMode();
-
-    function getSaveAsMode() {
-        try {
-            var m = localStorage.getItem(CONFIG.saveAsModeKey);
-            return (m === 'all' || m === 'first') ? m : 'first';
-        } catch (e) {
-            return 'first';
-        }
-    }
-
-    function persistSaveAsMode() {
-        try {
-            localStorage.setItem(CONFIG.saveAsModeKey, saveAsMode);
-        } catch (e) { /* ignore */ }
-    }
-
-    function toggleSaveAsMode() {
-        saveAsMode = (saveAsMode === 'first') ? 'all' : 'first';
-        persistSaveAsMode();
-        log.info('Speichern unter-Dialog-Modus: ' + (saveAsMode === 'first' ? 'nur erstes Medium' : 'alle Medien'));
-    }
 
     // ============================ Dateinamen-Template ====================
 
@@ -2773,10 +2760,6 @@
 
     function setupMenu() {
         if (typeof GM_registerMenuCommand !== 'function') return;
-        addMenu(t(saveAsMode === 'first' ? 'menu.saveAsFirst' : 'menu.saveAsAll'), function () {
-            toggleSaveAsMode();
-            refreshMenu();
-        });
         addMenu(t('menu.clearCache'), function () {
             clearMediaCache();
             showNotice(t('notice.cacheCleared'));
@@ -3322,7 +3305,7 @@
     /**
      * Klick-Fluss: 1) Cache prüfen (Treffer -> sofortiger Download, kein
      * API-Call). 2) Cache-Miss -> Live-Fallback. 3) DOM-Poster/Standbilder
-     * genau einmal ergänzen. 4) Download pro Medium mit saveAs nach Modus.
+     * genau einmal ergänzen. 4) Download pro Medium in den Speicher, danach direkt in den Download-Ordner.
      * 5) Cache invalidieren. Fehler und Ausnahmen geben den Button in jedem
      * Fall wieder frei (finally), sonst bliebe er dauerhaft gesperrt.
      */
@@ -3351,7 +3334,6 @@
         var selectedFilename = null;
         var retryItems = null;
         var usedFastItems = false;
-        var pickerRejected = false;
 
         try {
             ensureNotCancelled(task.signal);
@@ -3418,22 +3400,18 @@
             // speichern; Quelle fuer den naechsten Klick kurz zwischenspeichern.
             if (selectedFile && items.length && items[0].ext === 'ts' &&
                 selectedFilename && /\.mp4$/i.test(selectedFilename)) {
-                setCachedItems(tweetId, items);
-                throw new Error('Broadcast-Quelle ermittelt. Erneut klicken, um .ts als Dateityp zu waehlen.');
+                selectedFilename = renameExt(selectedFilename, 'ts');
+                selectedFile.name = selectedFilename;
             }
             // Immer DOM-Poster/Standbilder ergänzen — auch bei Cache-Treffer,
             // sonst fehlen Medien, die die API (bzw. der Prefetch) nicht liefert.
             items = filterItemsToMedia(await mergeDomItems(tweet, items, task.signal), mediaId);
             ensureNotCancelled(task.signal);
             if (selectedFile && items.length && items[0].ext !== 'mp4' && selectedFilename && /\.mp4$/i.test(selectedFilename)) {
-                // Die früh gewählte .mp4-Datei passt nicht zum ersten Medium
-                // (z. B. Poster eines zitierten Tweets). Die leere Zieldatei
-                // nicht weiterverwenden und den Lauf nicht abbrechen: ohne
-                // Dateiauswahl übernimmt GM_download den korrekten Namen.
-                log.warn('Dateiauswahl (.mp4) passt nicht zum Medium (' + items[0].ext + '); verwende GM_download.');
-                selectedFile = null;
-                selectedFilename = null;
-                pickerRejected = true;
+                // Der früh vergebene .mp4-Name passt nicht zum ersten Medium
+                // (z. B. Poster eines zitierten Tweets): Endung korrigieren.
+                selectedFilename = renameExt(selectedFilename, items[0].ext);
+                selectedFile.name = selectedFilename;
             }
 
             ensureNotCancelled(task.signal);
@@ -3446,6 +3424,8 @@
                 }
                 log.warn('Keine Medien für Tweet ' + tweetId + ' gefunden (Cache + API + DOM). API-Status: ' + apiStatus);
             } else {
+                var bundle = items.length > 1 ? [] : null;
+                if (bundle && selectedFile) selectedFile.bundle = bundle;
                 for (var i = 0; i < items.length; i++) {
                     ensureNotCancelled(task.signal);
                     var filename = sanitizeFilenamePart(formatFilename(getFilenameTemplate(), {
@@ -3455,14 +3435,11 @@
                         ext: items[i].ext
                     }));
                     if (i === 0 && selectedFile) filename = selectedFilename;
-                    var saveAs = (saveAsMode === 'all') || (i === 0);
                     // Fortschritts-Badge nur bei Videos relevant (Bilder/kurze Videos: nein)
                     var isVideo = (items[i].ext === 'mp4' || items[i].ext === 'ts');
                     try {
                         log.info('Lade Medien ' + (i + 1) + '/' + items.length + ' → ' + filename);
-                        // GM_download liefert im Browser-API-/Native-Modus nicht
-                        // zuverlässig onprogress oder eine Gesamtgröße. Deshalb
-                        // den laufenden Videotransfer sofort neutral anzeigen.
+                        // Bis die Größe bekannt ist, den Videotransfer neutral anzeigen.
                         if (isVideo) {
                             setTaskProgress(task, '…', t('progress.loading', { i: i + 1, n: items.length }));
                         }
@@ -3497,39 +3474,22 @@
                                     t('progress.loadingPct', { i: i + 1, n: items.length, pct: pct }));
                             }
                         };
-                        if (i === 0) {
-                            // Reiner DOM-Fallback: jetzt erst steht die Endung
-                            // fest. Falls die Aktivierung abgelaufen ist oder
-                            // die frühe .mp4-Auswahl verworfen wurde, wird
-                            // unverändert GM_download verwendet.
-                            if (!selectedFile && !selectedFilename && !pickerRejected) selectedFile = await selectDownloadFile(filename);
-                        }
+                        var sink = (i === 0 && selectedFile) ? selectedFile : memoryFile(filename, bundle);
                         if (items[i].broadcastId) {
                             var broadcastUrl = await broadcastPlaybackUrl(items[i].broadcastId, task.signal);
-                            var broadcastFile = (i === 0 && selectedFile) ? selectedFile : await selectDownloadFile(filename);
-                            if (!broadcastFile) throw new Error('Broadcast: Dateiauswahl erforderlich (erneut klicken)');
                             var manifest = await hlsResolve(broadcastUrl, task.signal);
                             if (!manifest.transportStream) throw new Error('Broadcast: Replay ist kein MPEG-TS (MP4-Ausgabe noch nicht unterstuetzt)');
-                            await downloadHlsFile(broadcastUrl, broadcastFile, reportProgress, task.signal, 'ts');
+                            await downloadHlsFile(broadcastUrl, sink, reportProgress, task.signal, 'ts');
                         } else if (hlsUrl(items[i].url)) {
                             if (items[i].broadcast) {
                                 var broadcastManifest = await hlsResolve(items[i].url, task.signal);
                                 if (!broadcastManifest.transportStream) throw new Error('Broadcast: Playlist ist kein MPEG-TS');
                             }
-                            // Große HLS-Dateien müssen auf die gewählte Datei gestreamt
-                            // werden; GM_download würde nur eine Text-Playlist speichern.
-                            var hlsFile = (i === 0 && selectedFile) ? selectedFile : await selectDownloadFile(filename);
-                            if (!hlsFile) {
-                                var pickerError = new Error('HLS-Dateiauswahl benötigt einen neuen Klick; erneut klicken');
-                                pickerError.code = 'HLS_PICKER_REQUIRED';
-                                throw pickerError;
-                            }
-                            await downloadHlsFile(items[i].url, hlsFile, reportProgress, task.signal, items[i].ext);
-                        } else if (i === 0 && selectedFile) {
-                            await downloadSelectedFile(items[i].url, selectedFile, reportProgress, task.signal);
+                            await downloadHlsFile(items[i].url, sink, reportProgress, task.signal, items[i].ext);
                         } else {
-                            await downloadUrl(items[i].url, filename, saveAs, reportProgress, task.signal);
+                            await downloadSelectedFile(items[i].url, sink, reportProgress, task.signal);
                         }
+                        filename = sink.name;
                         ensureNotCancelled(task.signal);
                         log.info('Gespeichert: ' + filename);
                     } catch (err) {
@@ -3549,6 +3509,15 @@
                 // lädt die Medien frisch (Live-Fallback). Zusätzlich prefetchSeen
                 // leeren, damit der Tweet beim nächsten Erscheinen wieder im
                 // Hintergrund vorgeladen werden kann (Cache füllen).
+                if (bundle && bundle.length === 1) {
+                    saveBlob(new Blob(bundle[0].parts, { type: mimeForName(bundle[0].name) }), bundle[0].name);
+                } else if (bundle && bundle.length) {
+                    var zipName = sanitizeFilenamePart(formatFilename(getFilenameTemplate(), {
+                        handle: handle, id: tweetId, index: 'all', ext: 'zip'
+                    }));
+                    saveBlob(buildZip(bundle), zipName);
+                    log.info('ZIP gespeichert: ' + zipName + ' (' + bundle.length + ' Dateien)');
+                }
                 if (retryItems && retryItems.length) setCachedItems(tweetId, retryItems);
                 else mediaCache.delete(tweetId);
                 prefetchSeen.delete(tweetId);
@@ -3983,7 +3952,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.45 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.46 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

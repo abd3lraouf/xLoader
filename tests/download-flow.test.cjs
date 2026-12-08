@@ -1,5 +1,6 @@
-// Native picker / Tampermonkey callbacks are test doubles. The HTTP test uses
-// real local HTTP and disk I/O; Windows dialog behavior is user-confirmed.
+// Tampermonkey callbacks are test doubles. Files are assembled in memory and
+// saved without a dialog (saveBlob is a test double). The HTTP test uses real
+// local HTTP and disk I/O.
 'use strict';
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
@@ -11,7 +12,7 @@ const vm=require('node:vm');
 const crypto=require('node:crypto');
 const source=require('node:fs').readFileSync(path.join(__dirname,'../xLoader.user.js'),'utf8');
 const i18n=source.slice(source.indexOf('// ============================ Sprache (i18n)'),source.indexOf('// ============================ Sprache Ende'))+'\nLANG="de";\n';
-const functions=source.slice(source.indexOf('async function selectDownloadFile('),source.indexOf('function downloadUrl('));
+const functions=source.slice(source.indexOf('async function selectDownloadFile('),source.indexOf('// ============================ Menü & Konfiguration'));
 const click=source.slice(source.indexOf('function pruneTaskButtons('),source.indexOf('function normBase('))+
  source.slice(source.indexOf('async function onDownloadClick('),source.indexOf('// ============================ Button-Injektion'));
 function fixture(){
@@ -19,7 +20,7 @@ function fixture(){
  const media=new Uint8Array([0,0,0,12,102,116,121,112,105,115,111,109]);
  const file={async createWritable(){state.events.push('writable');return {async write(b){state.chunks.push(Buffer.from(b))},async close(){state.closed++},async abort(){state.aborted++}}}};
  const win={async showSaveFilePicker(o){assert.equal(this,win);state.events.push('picker');state.suggested=o.suggestedName;return file}};
- const context={URL,AbortController,CONFIG:{requestTimeoutMs:60000},window:{showSaveFilePicker:win.showSaveFilePicker},document:{defaultView:win},navigator:{userActivation:{isActive:true}},log:{info(){},warn(){},error(){}},setTimeout(fn){state.timers.set(++id,fn);return id},clearTimeout(id){state.timers.delete(id)},
+ const context={URL,AbortController,Blob,TextEncoder,Uint8Array,CONFIG:{requestTimeoutMs:60000},window:{showSaveFilePicker:win.showSaveFilePicker},document:{defaultView:win},navigator:{userActivation:{isActive:true}},log:{info(){},warn(){},error(){}},setTimeout(fn){state.timers.set(++id,fn);return id},clearTimeout(id){state.timers.delete(id)},
   isMediaUrl(){return true},hlsUrl(){return false},allowedImageUrl(){return true},responseHeader(headers,name){const m=new RegExp('(?:^|\\r?\\n)'+name+':\\s*([^\\r\\n]+)','i').exec(headers||'');return m?m[1].trim():''},
   assertFullHttpResponse(status){if(status!==200)throw Error('Download HTTP '+status)},assertMediaContentType(){},
   ensureNotCancelled(signal){if(signal&&signal.aborted){const e=Error('Download abgebrochen');e.name='AbortError';throw e}},
@@ -32,18 +33,40 @@ function fixture(){
  context.beginDirectMediaSizeProbe=(url,signal,onSize)=>{onSize(media.length);return()=>{}};
  return {context,state,file,media};
 }
-function clickFixture({cached=true,all=false,picker=true,cancel=false,mergeError=false,pending=false,detail=false}={}){
+function clickFixture({cached=true,mergeError=false,pending=false,detail=false}={}){
  const f=fixture(),{context:c,state:s,file}=f;let accept;
- Object.assign(c,{location:{pathname:detail?'/author/status/123':'/home'},isMediaUrl(){return true},hlsUrl(){return false},mediaIdOf(url){const m=String(url).match(/(?:amplify_video|ext_tw_video|tweet_video)[^/]*\/([A-Za-z0-9_-]+)/);return m?m[1]:null},renderedTweetMedia(){return []},broadcastFromDom(){return null},saveAsMode:all?'all':'first',CONFIG:{progressBadgeMinBytes:5e6},runningDownloads:new WeakMap(),runningDownloadsByTweet:new Map(),showCancelPopup(){},closeCancelPopup(){},setBusy(b,v){b.disabled=v},getTweetId(){return '123'},getHandle(){return 'author'},sanitizeFilenamePart(v){return v},formatFilename(t,d){return '@'+d.handle+'_'+d.id+'_'+d.index+'.'+d.ext},getFilenameTemplate(){return ''},getCachedItems(){return cached?[{url:'first',ext:'mp4'}]:null},mediaCache:new Map(),prefetchSeen:new Set(),prefetchSeenAt:new Map(),setCachedItems(){},async loadItemsLive(){s.events.push('metadata');return {items:[{url:'first',ext:'mp4'}]}},async mergeDomItems(t,items){s.events.push('merge');if(mergeError)throw Error('merge');return [...items,{url:'second',ext:'png'}]},async downloadUrl(url,name,saveAs,onProgress){s.events.push({legacy:true,url,name,saveAs});if(c.__progressEvent&&onProgress)onProgress(c.__progressEvent)},hideProgress(){s.progress.push('hidden')},showProgress(b,value){s.progress.push(value)},flashError(b,msg){s.error=true;s.errorMessage=msg}});
- c.selectDownloadFile=async name=>{s.events.push('picker');if(cancel){const e=Error();e.name='AbortError';throw e}if(pending)return new Promise(r=>accept=r);return picker?file:null};
- c.downloadSelectedFile=async(url,handle)=>{assert.equal(handle,file);s.events.push({selected:true,url})};
- vm.runInContext(click,c);return {...f,accept:()=>accept(file)};
+ Object.assign(c,{location:{pathname:detail?'/author/status/123':'/home'},isMediaUrl(){return true},hlsUrl(){return false},mediaIdOf(url){const m=String(url).match(/(?:amplify_video|ext_tw_video|tweet_video)[^/]*\/([A-Za-z0-9_-]+)/);return m?m[1]:null},renderedTweetMedia(){return []},broadcastFromDom(){return null},CONFIG:{progressBadgeMinBytes:5e6},runningDownloads:new WeakMap(),runningDownloadsByTweet:new Map(),showCancelPopup(){},closeCancelPopup(){},setBusy(b,v){b.disabled=v},getTweetId(){return '123'},getHandle(){return 'author'},sanitizeFilenamePart(v){return v},formatFilename(t,d){return '@'+d.handle+'_'+d.id+'_'+d.index+'.'+d.ext},getFilenameTemplate(){return ''},getCachedItems(){return cached?[{url:'first',ext:'mp4'}]:null},mediaCache:new Map(),prefetchSeen:new Set(),prefetchSeenAt:new Map(),setCachedItems(){},async loadItemsLive(){s.events.push('metadata');return {items:[{url:'first',ext:'mp4'}]}},async mergeDomItems(t,items){s.events.push('merge');if(mergeError)throw Error('merge');return [...items,{url:'second',ext:'png'}]},async downloadSelectedFile(url,file,onProgress){s.events.push({dl:true,url,name:file.name});if(c.__progressEvent&&onProgress)onProgress(c.__progressEvent);const w=await file.createWritable();await w.write(new Uint8Array([1,2,3]));await w.close()},hideProgress(){s.progress.push('hidden')},showProgress(b,value){s.progress.push(value)},flashError(b,msg){s.error=true;s.errorMessage=msg}});
+ s.saved=[];c.saveBlob=(blob,name)=>s.saved.push({name,blob});
+ const realSelect=c.selectDownloadFile;
+ c.selectDownloadFile=async name=>{s.events.push('file');const mem=await realSelect(name);if(pending)return new Promise(r=>accept=()=>r(mem));return mem};
+ vm.runInContext(click,c);return {...f,accept:()=>accept()};
 }
-test('picker uses native receiver, preserves name and starts no transfer',async()=>{const f=fixture();await f.context.selectDownloadFile('a.mp4');assert.deepEqual(f.state.events,['picker']);assert.equal(f.state.suggested,'a.mp4');assert.equal(f.state.requests,0)});
-test('missing File System Access API uses legacy fallback',async()=>{const f=fixture();f.context.window={};assert.equal(await f.context.selectDownloadFile('a'),null)});
-test('expired activation uses legacy fallback',async()=>{const f=fixture();f.context.navigator.userActivation.isActive=false;assert.equal(await f.context.selectDownloadFile('a'),null);assert.equal(f.state.events.length,0)});
-for(const name of ['SecurityError','NotSupportedError','TypeError'])test(name+' uses legacy fallback',async()=>{const f=fixture();f.context.window.showSaveFilePicker=()=>{const e=Error();e.name=name;throw e};assert.equal(await f.context.selectDownloadFile('a'),null)});
-test('picker cancellation is not retried as legacy download',async()=>{const f=clickFixture({cancel:true}),btn={};await f.context.onDownloadClick({},btn);assert.deepEqual(f.state.events,['picker']);assert.equal(btn.disabled,false)});
+test('no save dialog: selectDownloadFile returns an in-memory file and starts no transfer',async()=>{
+ const f=fixture();const file=await f.context.selectDownloadFile('a.mp4');
+ assert.equal(file.name,'a.mp4');assert.equal(file.inMemory,true);assert.equal(f.state.requests,0);
+});
+test('in-memory file saves the exact bytes once, with the media type',async()=>{
+ const f=fixture(),saved=[];f.context.saveBlob=(blob,name)=>saved.push({blob,name});
+ const file=f.context.memoryFile('@a_1_1.mp4');const w=await file.createWritable();
+ await w.write(new Uint8Array([1,2]));await w.write(new Uint8Array([3]));await w.close();await w.close();
+ assert.equal(saved.length,1);assert.equal(saved[0].name,'@a_1_1.mp4');assert.equal(saved[0].blob.type,'video/mp4');
+ assert.deepEqual([...new Uint8Array(await saved[0].blob.arrayBuffer())],[1,2,3]);assert.equal(file.size,3);
+});
+test('empty or aborted in-memory file is never saved',async()=>{
+ const f=fixture(),saved=[];f.context.saveBlob=(blob,name)=>saved.push(name);
+ const empty=await f.context.memoryFile('e.jpg').createWritable();await assert.rejects(empty.close(),/leere Datei/);
+ const aborted=await f.context.memoryFile('x.jpg').createWritable();await aborted.write(new Uint8Array([9]));await aborted.abort();
+ assert.deepEqual(saved,[]);
+});
+test('ZIP holds every file byte-exact with a valid CRC',async()=>{
+ const f=fixture();const a=new Uint8Array([1,2,3,4]),b=new TextEncoder().encode('hello');
+ const zip=Buffer.from(await f.context.buildZip([{name:'a.jpg',parts:[a],size:4},{name:'a.jpg',parts:[b],size:5}]).arrayBuffer());
+ assert.equal(zip.readUInt32LE(0),0x04034b50);
+ const end=zip.length-22;assert.equal(zip.readUInt32LE(end),0x06054b50);assert.equal(zip.readUInt16LE(end+10),2);
+ let off=0;const names=[];for(let n=0;n<2;n++){const nl=zip.readUInt16LE(off+26),size=zip.readUInt32LE(off+18),crc=zip.readUInt32LE(off+14);names.push(zip.toString('utf8',off+30,off+30+nl));const data=zip.subarray(off+30+nl,off+30+nl+size);
+  let c=0xFFFFFFFF;for(const x of data){c^=x;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1)}assert.equal((c^0xFFFFFFFF)>>>0,crc);off+=30+nl+size}
+ assert.deepEqual(names,['a.jpg','a_2.jpg']);
+});
 test('video player of a quoted tweet does not belong to the outer tweet',()=>{
  const fn=source.slice(source.indexOf('function articleStatusHref('),source.indexOf('function getCookies('));
  assert.ok(fn.includes('playerBelongsToTweet'),'playerBelongsToTweet nicht gefunden');
@@ -58,19 +81,14 @@ test('video player of a quoted tweet does not belong to the outer tweet',()=>{
  assert.equal(ctx.playerBelongsToTweet(player('/author/status/123'),'123'),true);
  assert.equal(ctx.playerBelongsToTweet(player('/quoted/status/999'),'123'),false);
 });
-test('rejected .mp4 picker keeps running with the correct extension',async()=>{
- const f=clickFixture({cached:true,picker:true});
+test('early .mp4 name is corrected to the real extension without a second click',async()=>{
+ const f=clickFixture({cached:true});
  f.context.getCachedItems=()=>[{url:'https://video.twimg.com/amplify_video/1/vid/a.mp4',ext:'mp4'}];
  f.context.mergeDomItems=async()=>[{url:'https://pbs.twimg.com/media/x.jpg',ext:'jpg'}];
- let pickers=0;const original=f.context.selectDownloadFile;
- f.context.selectDownloadFile=async name=>{pickers++;return original(name)};
- const btn={};
- await f.context.onDownloadClick({},btn);
+ const btn={};await f.context.onDownloadClick({},btn);
  assert.equal(f.state.error,undefined,'Lauf darf nicht abbrechen');
- assert.equal(pickers,1,'keine zweite Dateiauswahl');
- const legacy=f.state.events.filter(e=>e&&e.legacy);
- assert.equal(legacy.length,1);
- assert.ok(/\.jpg$/.test(legacy[0].name),'GM_download nutzt die korrigierte Endung');
+ assert.equal(f.state.events.filter(e=>e==='file').length,1);
+ assert.equal(f.state.saved.length,1);assert.match(f.state.saved[0].name,/\.jpg$/);
  assert.equal(btn.disabled,false);
 });
 test('HEAD size probe supplies a missing stream total without downloading media',async()=>{
@@ -118,15 +136,16 @@ test('unsupported GM stream fails visibly without committing',async()=>{const f=
 test('watchdog aborts a stalled request',async()=>{const f=fixture();let aborts=0;f.context.GM_xmlhttpRequest=()=>({abort(){aborts++}});const p=f.context.downloadSelectedFile('u',f.file);const rejected=assert.rejects(p,/Timeout/);[...f.state.timers.values()][0]();await rejected;assert.equal(aborts,1);assert.equal(f.state.timers.size,0)});
 test('disk error aborts instead of closing',async()=>{const f=fixture();f.file.createWritable=async()=>({async write(){throw Error('disk full')},async close(){f.state.closed++},async abort(){f.state.aborted++}});await assert.rejects(f.context.downloadSelectedFile('u',f.file),/disk full/);assert.equal(f.state.closed,0);assert.equal(f.state.aborted,1)});
 test('transport abort during read does not commit partial bytes',async()=>{const f=fixture();f.context.GM_xmlhttpRequest=o=>{queueMicrotask(()=>{const stream=new ReadableStream({start(c){c.enqueue(new Uint8Array([1]));},pull(){queueMicrotask(()=>o.onabort())}});o.onloadstart({status:200,responseHeaders:'',response:stream})});return {abort(){}}};await assert.rejects(f.context.downloadSelectedFile('u',f.file),/abgebrochen/);assert.equal(f.state.closed,0);assert.equal(f.state.aborted,1)});
-test('cache hit selects file before metadata refresh and video merge, preserves multi-media filenames',async()=>{const f=clickFixture(),b={};await f.context.onDownloadClick({},b);assert.deepEqual(f.state.events.slice(0,3),['picker','metadata','merge']);const next=f.state.events.find(x=>x.legacy);assert.equal(next.name,'@author_123_2.png');assert.equal(next.saveAs,false);assert.equal(b.disabled,false)});
+test('several media are saved as one ZIP with numbered names, one download per click',async()=>{const f=clickFixture(),b={};await f.context.onDownloadClick({},b);assert.deepEqual(f.state.events.slice(0,3),['file','metadata','merge']);assert.deepEqual(f.state.events.filter(e=>e.dl).map(e=>e.name),['@author_123_1.mp4','@author_123_2.png']);assert.equal(f.state.saved.length,1);assert.equal(f.state.saved[0].name,'@author_123_all.zip');assert.equal(f.state.saved[0].blob.type,'application/zip');assert.equal(b.disabled,false)});
+test('a single medium is saved directly, not zipped',async()=>{const f=clickFixture();f.context.mergeDomItems=async(t,v)=>v;await f.context.onDownloadClick({},{});assert.equal(f.state.saved.length,1);assert.equal(f.state.saved[0].name,'@author_123_1.mp4')});
 test('timeline cache hit replaces stale video URL only after the picker',async()=>{
  const f=clickFixture(),stale='https://video.twimg.com/amplify_video/99/vid/old.mp4?tag=1',fresh='https://video.twimg.com/amplify_video/99/vid/fresh.mp4?tag=2';
  f.context.getCachedItems=()=>[{url:stale,ext:'mp4'}];
  f.context.loadItemsLive=async()=>{f.state.events.push('metadata');return {items:[{url:fresh,ext:'mp4'}]}};
  f.context.mergeDomItems=async(t,v)=>{f.state.events.push('merge');return v};
  await f.context.onDownloadClick({},{});
- assert.deepEqual(f.state.events.slice(0,3),['picker','metadata','merge']);
- assert.equal(f.state.events.find(e=>e.selected).url,fresh);
+ assert.deepEqual(f.state.events.slice(0,3),['file','metadata','merge']);
+ assert.equal(f.state.events.find(e=>e.dl).url,fresh);
 });
 test('incomplete fresh response updates its matching item without dropping other media',()=>{
  const f=clickFixture(),current=[
@@ -138,27 +157,18 @@ test('incomplete fresh response updates its matching item without dropping other
 });
 test('tweet detail view keeps its rendered source and skips the timeline refresh',async()=>{
  const f=clickFixture({detail:true});await f.context.onDownloadClick({},{});
- assert.deepEqual(f.state.events.slice(0,2),['picker','merge']);
+ assert.deepEqual(f.state.events.slice(0,2),['file','merge']);
  assert.equal(f.state.events.some(e=>e==='metadata'),false);
 });
-test('all mode keeps legacy saveAs for subsequent media',async()=>{const f=clickFixture({all:true});await f.context.onDownloadClick({},{});assert.equal(f.state.events.find(x=>x.legacy).saveAs,true)});
-test('cache miss resolves metadata before choosing file',async()=>{const f=clickFixture({cached:false});await f.context.onDownloadClick({},{});assert.deepEqual(f.state.events.slice(0,3),['metadata','picker','merge'])});
-test('double click while picker pending opens one picker',async()=>{const f=clickFixture({pending:true}),b={};const p=f.context.onDownloadClick({},b);await f.context.onDownloadClick({},b);assert.equal(f.state.events.filter(e=>e==='picker').length,1);f.accept();await p;assert.equal(b.disabled,false)});
-test('legacy fallback downloads all media',async()=>{const f=clickFixture({picker:false});await f.context.onDownloadClick({},{});assert.equal(f.state.events.filter(e=>e.legacy).length,2)});
-test('legacy video shows indeterminate progress when GM_download reports no total',async()=>{const f=clickFixture({picker:false});f.context.__progressEvent={done:1024,total:0};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.some(v=>String(v).includes('NaN')),false)});
-test('legacy large video switches from indeterminate state to percentage',async()=>{const f=clickFixture({picker:false});f.context.__progressEvent={done:25e6,total:50e6};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.includes(50),true)});
+test('cache miss resolves metadata before choosing file',async()=>{const f=clickFixture({cached:false});await f.context.onDownloadClick({},{});assert.deepEqual(f.state.events.slice(0,3),['metadata','file','merge'])});
+test('double click while a download runs starts it only once',async()=>{const f=clickFixture({pending:true}),b={};const p=f.context.onDownloadClick({},b);await f.context.onDownloadClick({},b);assert.equal(f.state.events.filter(e=>e==='file').length,1);f.accept();await p;assert.equal(f.state.saved.length,1);assert.equal(b.disabled,false)});
+
+test('video shows indeterminate progress while the size is unknown',async()=>{const f=clickFixture();f.context.__progressEvent={done:1024,total:0};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.some(v=>String(v).includes('NaN')),false)});
+test('large video switches from indeterminate state to percentage',async()=>{const f=clickFixture();f.context.__progressEvent={done:25e6,total:50e6};await f.context.onDownloadClick({},{});assert.equal(f.state.progress.includes('…'),true);assert.equal(f.state.progress.includes(50),true)});
 test('replacement button restores running tweet progress after DOM recycling',()=>{const f=clickFixture(),oldBtn={isConnected:false},newBtn={isConnected:true};const task={signal:new AbortController().signal,btn:oldBtn,buttons:[oldBtn],progressVisible:true,progressValue:63,statusTitle:'Lade 1/1 … 63%'};f.context.bindRunningDownloadButton(task,newBtn);assert.equal(f.context.runningDownloads.get(newBtn),task);assert.equal(task.btn,newBtn);assert.equal(newBtn.disabled,true);assert.equal(newBtn.title,'Lade 1/1 … 63%');assert.equal(f.state.progress.at(-1),63)});
 test('rebinding prunes detached buttons and their stale WeakMap entries',()=>{const f=clickFixture(),oldBtn={isConnected:false},newBtn={isConnected:true};const task={signal:new AbortController().signal,btn:oldBtn,buttons:[oldBtn],progressVisible:true,progressValue:41,statusTitle:'41%'};f.context.runningDownloads.set(oldBtn,task);f.context.bindRunningDownloadButton(task,newBtn);assert.equal(f.context.runningDownloads.has(oldBtn),false);assert.equal(task.buttons.length,1);assert.equal(task.buttons[0],newBtn);assert.equal(f.context.runningDownloads.get(newBtn),task)});
 test('progress is mirrored to every connected representation of one tweet',()=>{const f=clickFixture(),a={isConnected:true},b={isConnected:true};const task={signal:new AbortController().signal,btn:b,buttons:[a,b]};f.context.setTaskProgress(task,77,'77%');assert.deepEqual(f.state.progress.slice(-2),[77,77]);assert.equal(a.title,'77%');assert.equal(b.title,'77%')});
-test('expired second HLS picker caches remainder and resumes on next click',async()=>{
- const f=clickFixture(),items=[{url:'https://video.twimg.com/x/1.m3u8',ext:'mp4'},{url:'https://video.twimg.com/x/2.m3u8',ext:'mp4'}];let cache=items,picks=0;
- f.context.getCachedItems=()=>cache;f.context.mergeDomItems=async(t,v)=>v;f.context.hlsUrl=()=>true;
- f.context.loadItemsLive=async()=>({items:[]});
- f.context.downloadHlsFile=async url=>f.state.events.push({hls:url});
- f.context.setCachedItems=(id,v)=>{cache=v};f.context.selectDownloadFile=async()=>++picks===2?null:f.file;
- await f.context.onDownloadClick({},{});assert.equal(f.state.events.filter(e=>e.hls).length,1);assert.equal(cache.length,1);assert.equal(cache[0].url,items[1].url);
- await f.context.onDownloadClick({},{});assert.equal(f.state.events.filter(e=>e.hls).length,2);assert.equal(f.state.events.filter(e=>e.hls)[1].hls,items[1].url)
-});
+
 test('reported two-video tweet keeps both highest-quality MP4s and downloads both',async()=>{
  const f=clickFixture();const data=require('./fixtures/two-videos-2111770022419075168.json');
  vm.runInContext(source.slice(source.indexOf('function collectTweetObjects('),source.indexOf('function fetchLiveBearerToken(')),f.context);
@@ -167,10 +177,10 @@ test('reported two-video tweet keeps both highest-quality MP4s and downloads bot
  f.context.isMediaUrl=()=>true;f.context.renderedTweetMedia=()=>[];f.context.getCachedItems=()=>items;f.context.mergeDomItems=async(t,v)=>v;
  f.context.loadItemsLive=async()=>({items});
  await f.context.onDownloadClick({querySelectorAll(){return[]}},{});
- const downloads=f.state.events.filter(e=>e.selected||e.legacy);
+ const downloads=f.state.events.filter(e=>e.dl);
  assert.equal(downloads.length,2,f.state.errorMessage);assert.equal(downloads[0].url,items[0].url);assert.equal(downloads[1].url,items[1].url);assert.match(downloads[1].name,/_2\.mp4$/);
 });
-test('merge error releases button and starts no transfer',async()=>{const f=clickFixture({mergeError:true}),b={};await f.context.onDownloadClick({},b);assert.equal(b.disabled,false);assert.equal(f.state.events.some(e=>e.selected||e.legacy),false);assert.equal(f.state.error,true)});
+test('merge error releases button and starts no transfer',async()=>{const f=clickFixture({mergeError:true}),b={};await f.context.onDownloadClick({},b);assert.equal(b.disabled,false);assert.equal(f.state.events.some(e=>e.dl),false);assert.equal(f.state.saved.length,0);assert.equal(f.state.error,true)});
 test('real HTTP stream completes with matching disk bytes and SHA-256',async()=>{
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'xloader-stream-'));
  const bytes=Buffer.alloc(512*1024);for(let i=0;i<bytes.length;i++)bytes[i]=i%251;Buffer.from([0,0,0,12,102,116,121,112,105,115,111,109]).copy(bytes,0);

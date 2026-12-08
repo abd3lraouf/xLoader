@@ -99,13 +99,9 @@ test('unresolved amplify poster is omitted by the DOM merge',async()=>{
  const items=await ctx.mergeDomItems({},[],null);
  assert.equal(items.length,0);
 });
-test('GM_download rejects init segment before transport',async()=>{
- ctx.GM_download=()=>{throw Error('transport must not start')};
- vm.runInContext(src.slice(src.indexOf('function downloadUrl('),src.indexOf('// ============================ Menü & Konfiguration')),ctx);
- await assert.rejects(ctx.downloadUrl(base+'vid/avc1/0/0/1280x720/init.mp4','bad.mp4',false),/unzulässige direkte Medienadresse/);
-});
+
 test('streaming rejects init segment before opening or requesting data',async()=>{
  ctx.GM_xmlhttpRequest=()=>{throw Error('transport must not start')};
- vm.runInContext(src.slice(src.indexOf('async function selectDownloadFile('),src.indexOf('function downloadUrl(')),ctx);
+ vm.runInContext(src.slice(src.indexOf('async function selectDownloadFile('),src.indexOf('// ============================ Menü & Konfiguration')),ctx);
  await assert.rejects(ctx.downloadSelectedFile(base+'vid/avc1/0/0/1280x720/init.mp4',{createWritable(){throw Error('file must not open')}}),/unzulässige direkte Medienadresse/);
 });

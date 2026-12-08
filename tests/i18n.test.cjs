@@ -37,7 +37,7 @@ test('stored language overrides the browser language', () => {
 
 test('menu labels are English by default', () => {
   const X = load(['en-US']);
-  assert.equal(X.t('menu.saveAsAll'), 'Save dialog: every file (click → first file only)');
+  assert.equal(X.t('menu.language', { name: 'English' }), 'Language: English (click to change)');
   assert.equal(X.t('menu.clearCache'), 'Clear media cache');
   assert.equal(X.t('menu.template', { template: '@{handle}_{id}_{index}.{ext}' }),
     'Change filename pattern: @{handle}_{id}_{index}.{ext}');
@@ -62,7 +62,8 @@ test('known German errors are shown in the user language, internals stay as they
   assert.equal(X.localizeError('Download vom Benutzer abgebrochen'), 'Download cancelled');
   assert.equal(X.localizeError('HLS-Dateiauswahl benötigt einen neuen Klick; erneut klicken'),
     'The save dialog needs a fresh click – click the button again');
-  assert.match(X.localizeError('GM_download: not_enabled – Tampermonkey-Download ist deaktiviert'), /Download Mode/);
+  assert.equal(X.localizeError('Download unvollständig'), 'The download was incomplete – click again');
+  assert.equal(X.localizeError('Download: leere Datei'), 'The download was incomplete – click again');
   assert.equal(X.localizeError('GM_download: Timeout'), 'No response (timeout)');
   assert.equal(X.localizeError('HLS: ftyp fehlt'), 'HLS: ftyp fehlt');
   assert.equal(X.localizeError(''), 'unknown error');

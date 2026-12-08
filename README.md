@@ -31,53 +31,54 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 2. Установите скрипт: откройте [xLoader.user.js](https://raw.githubusercontent.com/abd3lraouf/xLoader/main/xLoader.user.js) — Tampermonkey предложит установку. (Альтернатива: склонируйте репозиторий и импортируйте файл через панель Tampermonkey.)
 3. Откройте [x.com](https://x.com) — под каждым твитом с медиа появится кнопка загрузки в панели действий.
 
-## What's new in v1.0.43 / Neu in v1.0.43 / Новое в v1.0.43
+## What's new in v1.0.46 / Neu in v1.0.46 / Новое в v1.0.46
 
-- **EN:** A video player inside a quoted tweet no longer triggers an early `.mp4` picker for the outer post; a mismatched early file choice is discarded instead of aborting with an empty file, and `GM_download` takes over with the corrected extension.
-- **DE:** Ein Video-Player im zitierten Tweet löst beim äußeren Post keinen frühen `.mp4`-Dialog mehr aus; eine unpassende frühe Dateiauswahl wird verworfen, statt mit einer leeren Datei abzubrechen, und `GM_download` übernimmt mit korrigierter Endung.
-- **RU:** Видеоплеер внутри цитируемого поста больше не вызывает ранний `.mp4`-диалог для внешнего поста; неподходящий ранний выбор файла отбрасывается вместо прерывания с пустым файлом, а `GM_download` использует исправленное расширение.
+- **EN:** No "Save as" dialog any more: every file is assembled in memory, checked for completeness and saved straight to the browser's Downloads folder. A post with several media is saved as one ZIP, because Chrome allows only one automatic download per click and silently drops the rest. `GM_download` is gone (in Tampermonkey's default mode it waited on a hidden permission tab and never finished).
+- **DE:** Kein „Speichern unter“-Dialog mehr: Jede Datei wird im Speicher zusammengesetzt, auf Vollständigkeit geprüft und direkt im Download-Ordner des Browsers gespeichert. Ein Post mit mehreren Medien wird als ein ZIP gespeichert, weil Chrome pro Klick nur einen automatischen Download zulässt und weitere still verwirft. `GM_download` entfällt (im Tampermonkey-Standardmodus wartete es auf eine versteckte Berechtigungsseite und lief nie zu Ende).
+- **RU:** Диалога «Сохранить как» больше нет: каждый файл собирается в памяти, проверяется на полноту и сохраняется прямо в папку загрузок браузера. Пост с несколькими медиа сохраняется одним ZIP, потому что Chrome разрешает только одну автоматическую загрузку на клик и молча отбрасывает остальные. `GM_download` удалён (в режиме Tampermonkey по умолчанию он ждал скрытую вкладку разрешения и не завершался).
 
 ## Features / Funktionen / Возможности
 
 **English 🇬🇧**
-- **Images, videos and GIFs** — one button per tweet; the **"Save as" dialog appears for the first medium** by default (configurable: all media via the Tampermonkey menu).
-- **Choose first, download afterwards:** supported Chromium browsers open the first file picker before streaming the media to disk. Prefetch reduces metadata lookup time. Without File System Access or an active user gesture, the existing `GM_download` path is used. Subsequent media retain the first/all save modes.
+- **Images, videos and GIFs** — one button per tweet and one inside the video player; files go **straight to the Downloads folder, no dialog**.
+- **Complete files only:** each file is downloaded in memory and checked (HTTP status, full size, media signature) before it is saved. A post with several media is saved as one ZIP (`…_all.zip`).
 - **Media resolution:** combines cached/rendered tweet metadata, the X API, visible media and progressive/HLS/broadcast candidates. Only supported recording formats are assembled; manifests and initialization segments are not standalone videos.
 - **Filenames:** default `@{handle}_{id}_{index}.{ext}` (e.g. `@elonmusk_123456789_1.mp4`) — configurable via the Tampermonkey menu: placeholders `{handle}` `{id}` `{index}` `{ext}` `{date}` `{time}` `{type}`.
 - **Layout:** the button is cloned from an existing X.com action-bar button, so it adapts perfectly (desktop and mobile).
-- **Tampermonkey menu:** toggle "Save as" mode (first medium only / all media), change the filename template and clear the media cache.
+- **Tampermonkey menu:** change the filename template, clear the media cache and pick the language.
 - No tracking, no analytics, no remote dependencies.
 
 **Deutsch 🇩🇪**
-- **Bilder, Videos und GIFs** — ein Button pro Tweet; der **„Speichern unter“-Dialog erscheint standardmäßig nur für das erste Medium** (umschaltbar über das Tampermonkey-Menü).
-- **Erst auswählen, dann herunterladen:** unterstützte Chromium-Browser öffnen die erste Dateiauswahl vor dem Streaming auf die Festplatte. Prefetch verkürzt die Metadatensuche. Ohne File System Access oder aktive Benutzeraktion greift der bisherige `GM_download`-Pfad. Weitere Medien behalten die Speicheroptionen first/all.
+- **Bilder, Videos und GIFs** — ein Button pro Tweet und einer im Video-Player; Dateien landen **direkt im Download-Ordner, ohne Dialog**.
+- **Nur vollständige Dateien:** Jede Datei wird im Speicher geladen und geprüft (HTTP-Status, volle Größe, Mediensignatur), bevor sie gespeichert wird. Ein Post mit mehreren Medien wird als ein ZIP gespeichert (`…_all.zip`).
 - **Medienauflösung:** kombiniert Cache/gerenderte Tweet-Metadaten, X-API, sichtbare Medien und progressive/HLS-/Broadcast-Kandidaten. Nur unterstützte Aufzeichnungen werden zusammengesetzt; Manifeste und Initialisierungssegmente sind keine eigenständigen Videos.
 - **Dateinamen:** Standard `@{handle}_{id}_{index}.{ext}` (z. B. `@elonmusk_123456789_1.mp4`) — konfigurierbar über das Tampermonkey-Menü: Platzhalter `{handle}` `{id}` `{index}` `{ext}` `{date}` `{time}` `{type}`.
 - **Layout:** Der Button wird aus einem vorhandenen X.com-Aktionsleisten-Button geklont und passt sich damit exakt an (Desktop und mobil).
-- **Tampermonkey-Menü:** „Speichern unter“-Modus umschalten (nur erstes Medium / alle Medien), Dateinamen-Muster ändern und Medien-Cache leeren.
+- **Tampermonkey-Menü:** Dateinamen-Muster ändern, Medien-Cache leeren und Sprache wählen.
 - Kein Tracking, keine Analyse, keine externen Abhängigkeiten.
 
 **Русский 🇷🇺**
-- **Изображения, видео и GIF** — одна кнопка на твит; по умолчанию диалог «Сохранить как» открывается для первого медиа (настраивается: все медиа через меню Tampermonkey).
-- **Сначала выбор файла, затем загрузка:** поддерживаемые Chromium-браузеры открывают первый диалог до потоковой записи на диск. Предзагрузка ускоряет поиск URL. Без File System Access или активного действия пользователя используется прежний путь `GM_download`. Для остальных медиа сохраняются режимы first/all.
+- **Изображения, видео и GIF** — одна кнопка на твит и одна в видеоплеере; файлы сохраняются **сразу в папку загрузок, без диалога**.
+- **Только полные файлы:** каждый файл загружается в память и проверяется (статус HTTP, полный размер, сигнатура медиа) перед сохранением. Пост с несколькими медиа сохраняется одним ZIP (`…_all.zip`).
 - **Поиск медиа:** используются кэш, метаданные отображаемого твита, X API, видимые медиа и progressive/HLS/трансляции. Собираются только поддерживаемые записи; манифесты и начальные сегменты не являются самостоятельными видео.
 - **Имена файлов:** по умолчанию `@{handle}_{id}_{index}.{ext}` (например `@elonmusk_123456789_1.mp4`) — настраивается через меню Tampermonkey: плейсхолдеры `{handle}` `{id}` `{index}` `{ext}` `{date}` `{time}` `{type}`.
 - **Макет:** кнопка клонируется из существующей кнопки панели действий X.com и идеально подстраивается (десктоп и мобильные).
-- **Меню Tampermonkey:** переключение режима «Сохранить как» (только первое медиа / все), смена шаблона имени файла и очистка кэша медиа.
+- **Меню Tampermonkey:** смена шаблона имени файла, очистка кэша медиа и выбор языка.
 - Нет аналитики, нет внешних зависимостей, нет сервера.
 
 ## How it works / Technik / Как это работает
 
-**English 🇬🇧:** Greasemonkey metadata: `@match https://x.com/*` and `https://twitter.com/*`; grants `GM_download`, `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` for `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, auto-update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Media resolution uses cached/rendered metadata, the X API, public Syndication metadata and DOM/progressive/HLS/broadcast fallbacks. No external dependencies, no server.
+**English 🇬🇧:** Greasemonkey metadata: `@match https://x.com/*` and `https://twitter.com/*`; grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` for `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, auto-update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Media resolution uses cached/rendered metadata, the X API, public Syndication metadata and DOM/progressive/HLS/broadcast fallbacks. No external dependencies, no server.
 
-**Deutsch 🇩🇪:** Greasemonkey-Metadaten: `@match https://x.com/*` und `https://twitter.com/*`; Grants `GM_download`, `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` für `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, Auto-Update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Medienauflösung über Cache/gerenderte Metadaten, X-API, öffentliche Syndication-Metadaten und DOM-/progressive/HLS-/Broadcast-Fallbacks. Keine externen Abhängigkeiten, keine Server.
+**Deutsch 🇩🇪:** Greasemonkey-Metadaten: `@match https://x.com/*` und `https://twitter.com/*`; Grants `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` für `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, Auto-Update via `@updateURL`/`@downloadURL` (raw GitHub `main`). Medienauflösung über Cache/gerenderte Metadaten, X-API, öffentliche Syndication-Metadaten und DOM-/progressive/HLS-/Broadcast-Fallbacks. Keine externen Abhängigkeiten, keine Server.
 
-**Русский 🇷🇺:** Метаданные Greasemonkey: `@match https://x.com/*` и `https://twitter.com/*`; гранты `GM_download`, `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` для `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, автообновление через `@updateURL`/`@downloadURL` (raw GitHub `main`). Медиа определяются через кэш/метаданные, X API, публичные Syndication-метаданные и DOM/progressive/HLS/трансляции. Без внешних зависимостей и серверов.
+**Русский 🇷🇺:** Метаданные Greasemonkey: `@match https://x.com/*` и `https://twitter.com/*`; гранты `GM_addStyle`, `GM_xmlhttpRequest`, `GM_registerMenuCommand`; `@connect` для `x.com`, `twitter.com`, `pbs.twimg.com`, `video.twimg.com`, `abs.twimg.com`, `pscp.tv`, `cdn.syndication.twimg.com`; `@noframes`, `@run-at document-end`, автообновление через `@updateURL`/`@downloadURL` (raw GitHub `main`). Медиа определяются через кэш/метаданные, X API, публичные Syndication-метаданные и DOM/progressive/HLS/трансляции. Без внешних зависимостей и серверов.
 
 ## Version history / Versionshistorie / История версий
 
-**English 🇬🇧:** Latest version: **v1.0.43** — the full changelog lives in the comment at the top of `xLoader.user.js`.
+**English 🇬🇧:** Latest version: **v1.0.46** — the full changelog lives in the comment at the top of `xLoader.user.js`.
 
+- **v1.0.46** — no save dialog: files are checked in memory and saved straight to Downloads; several media become one ZIP; `GM_download` removed.
 - **v1.0.43** — a quoted tweet's video player no longer triggers an early `.mp4` picker for the outer post; a mismatched early file choice is discarded and `GM_download` uses the corrected extension, so no empty file is left behind.
 
 - **v1.0.42** — view-independent public tweet metadata fallback, refreshed timeline video URLs after file selection and restored percentage progress for large progressive videos.
@@ -109,8 +110,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey menu (save-as mode, clear cache), robust tweet-ID extraction.
 - **v1.0.6** — renamed to "xLoader" (previously "Downloadhilfe").
 
-**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.43** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
+**Deutsch 🇩🇪:** Neueste veröffentlichte Version: **v1.0.46** — der vollständige Changelog steht im Kommentar oben in `xLoader.user.js`.
 
+- **v1.0.46** — kein Speichern-Dialog: Dateien werden im Speicher geprüft und direkt im Download-Ordner gespeichert; mehrere Medien als ein ZIP; `GM_download` entfernt.
 - **v1.0.43** — der Video-Player eines zitierten Tweets löst beim äußeren Post keinen frühen `.mp4`-Dialog mehr aus; eine unpassende frühe Dateiauswahl wird verworfen und `GM_download` nutzt die korrigierte Endung, sodass keine leere Datei zurückbleibt.
 
 - **v1.0.42** — ansichtsunabhängiger Metadatenfallback für öffentliche Tweets, erneuerte Timeline-Video-URLs nach der Dateiauswahl und wiederhergestellter Prozentfortschritt für große progressive Videos.
@@ -142,8 +144,9 @@ Medien-Downloader-Userscript für X.com/Twitter. Bei erkannten Medien erscheint 
 - **v1.0.7** — Tampermonkey-Menü (Speichern-Modus, Cache leeren), robustere Tweet-ID-Extraktion.
 - **v1.0.6** — Umbenennung auf „xLoader“ (zuvor „Downloadhilfe“).
 
-**Русский 🇷🇺:** Последняя версия: **v1.0.43** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
+**Русский 🇷🇺:** Последняя версия: **v1.0.46** — полный журнал изменений находится в комментарии в начале `xLoader.user.js`.
 
+- **v1.0.46** — без диалога сохранения: файлы проверяются в памяти и сохраняются сразу в «Загрузки»; несколько медиа — один ZIP; `GM_download` удалён.
 - **v1.0.43** — видеоплеер цитируемого поста больше не вызывает ранний `.mp4`-диалог для внешнего поста; неподходящий ранний выбор файла отбрасывается, а `GM_download` использует исправленное расширение, поэтому пустой файл не остаётся.
 
 - **v1.0.42** — независимое от вида определение медиа публичных постов, обновление URL видео из ленты после выбора файла и восстановленный процентный прогресс для больших progressive-видео.
@@ -194,10 +197,10 @@ node tests/fixes.test.cjs
 node tests/download-flow.test.cjs
 node tests/hardening.test.cjs
 node tests/progressive-media.test.cjs
-node tests/watchdog.test.cjs
+node tests/i18n.test.cjs
 ```
 
-Passing subtests per file (2026-11-22): dom-media 11, fixes 16, download-flow 41, hardening 23, progressive-media 18, watchdog 19.
+Passing subtests per file (2026-12-08, v1.0.46): dom-media 11, fixes 16, download-flow 36, hardening 23, progressive-media 17, i18n 6.
 
 The v1.0.34-dev hardening and later fixes remain documented in their handovers. v1.0.43 passed the full local suite; the quoted-video file selection was reported by the user and fixed with regression tests. Publication evidence is recorded in [HANDOVER v1.0.43](memory/HANDOVER_v1.0.43.md); earlier evidence remains in the historical handovers.
 

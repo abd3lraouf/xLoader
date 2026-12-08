@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.47
+// @version      1.0.48
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, cancel confirmation and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены и настройка имён файлов.
@@ -29,6 +29,16 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.48 (Optik)
+ *  - Fortschrittsring um das Icon (füllt sich mit dem Download, dreht sich
+ *    solange die Größe unbekannt ist); Icon im Ring leicht verkleinert.
+ *  - Fertig: grüner Haken mit Tooltip "Gespeichert" für ~2 s.
+ *  - Fehler: Icon schüttelt kurz, Ring blitzt rot. Badge springt auf, Ziffern
+ *    mit fester Breite, Verlauf Blau → Violett mit farbigem Schein.
+ *  - Mikroanimationen: Pfeil nickt beim Hover, wippt während des Downloads;
+ *    Haken zeichnet sich, Ring blitzt grün und klingt aus.
+ *  - prefers-reduced-motion schaltet alle Animationen ab.
+ *
  * xLoader v1.0.47 (Fortschritt beim Hover)
  *  - Fix: Beim Überfahren des Download-Buttons verschwand die
  *    Fortschrittsanzeige (Text in Hintergrundfarbe). Badge-Farben fixiert.
@@ -470,6 +480,7 @@
         requestTimeoutMs: 60000,
         recheckDelayMs: 2000,
         errorFlashMs: 2500,
+        successFlashMs: 2200,
         // Fortschritts-Badge nur bei größeren Videodateien (bei Bildern/
         // kurzen Videos ist die Anzeige sinnlos)
         progressBadgeMinBytes: 5 * 1024 * 1024,
@@ -519,7 +530,65 @@
         '.xloader-btn.x-engagement-button:hover { color: rgb(29, 155, 240); }',
         '.xloader-btn.is-error { color: rgb(244, 33, 46) !important; }',
         '.xloader-player-wrap { display: flex; position: relative; }',
-        '.xloader-player-btn svg { width: 18px; height: 18px; }',
+        '.xloader-player-btn svg.xloader-icon { width: 18px; height: 18px; }',
+        // Icon: leichtes Drücken, während des Downloads etwas kleiner im Ring
+        '.xloader-btn svg.xloader-icon { transition: transform .2s ease, opacity .2s ease; transform-origin: center; }',
+        '.xloader-btn:active svg.xloader-icon { transform: scale(.86); }',
+        // Pfeil: beim Hover kurz nach unten, während des Downloads sanftes Wippen
+        '.xloader-btn svg.xloader-icon path { transition: transform .25s cubic-bezier(.3, 1.5, .5, 1); }',
+        '.xloader-btn:hover:not([aria-busy="true"]) svg.xloader-icon path:not(:last-child) { transform: translateY(1.5px); }',
+        '.xloader-btn[aria-busy="true"] svg.xloader-icon path:not(:last-child) { animation: xloader-bob 1.1s ease-in-out infinite; }',
+        '@keyframes xloader-bob { 0%, 100% { transform: translateY(-1.5px); } 50% { transform: translateY(1.5px); } }',
+        '.xloader-btn[aria-busy="true"] svg.xloader-icon { transform: scale(.72); }',
+        // Fortschrittsring um das Icon
+        '.xloader-ring {',
+        '  position: absolute; left: 50%; top: 50%; width: 32px; height: 32px;',
+        '  transform: translate(-50%, -50%) rotate(-90deg);',
+        '  pointer-events: none; overflow: visible; opacity: 0;',
+        '  transition: opacity .25s ease;',
+        '}',
+        '.xloader-player-btn .xloader-ring { width: 28px; height: 28px; }',
+        '.xloader-ring.is-visible { opacity: 1; }',
+        '.xloader-ring circle { fill: none; stroke-width: 2.5; }',
+        '.xloader-ring .xloader-ring-track { stroke: currentColor; opacity: .18; }',
+        '.xloader-ring .xloader-ring-bar { stroke-linecap: round;',
+        '  transition: stroke-dashoffset .35s cubic-bezier(.4, 0, .2, 1), stroke .2s ease;',
+        '  filter: drop-shadow(0 0 2px rgba(29, 155, 240, .55)); }',
+        '.xloader-btn.is-done .xloader-ring, .xloader-btn.is-error .xloader-ring {',
+        '  opacity: 1; animation: xloader-ring-out .9s ease-out forwards; }',
+        '.xloader-btn.is-done .xloader-ring-bar { stroke: rgb(0, 186, 124); stroke-dashoffset: 0;',
+        '  filter: drop-shadow(0 0 3px rgba(0, 186, 124, .7)); }',
+        '.xloader-btn.is-error .xloader-ring-bar { stroke: rgb(244, 33, 46); stroke-dashoffset: 0;',
+        '  filter: drop-shadow(0 0 3px rgba(244, 33, 46, .7)); }',
+        '@keyframes xloader-ring-out { 0% { opacity: 1; transform: translate(-50%, -50%) rotate(-90deg) scale(1); }',
+        '  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-90deg) scale(1.35); } }',
+        '.xloader-ring.is-indeterminate { animation: xloader-spin 1s linear infinite; }',
+        '@keyframes xloader-spin { from { transform: translate(-50%, -50%) rotate(-90deg); }',
+        '  to { transform: translate(-50%, -50%) rotate(270deg); } }',
+        // Fertig: grüner Haken statt Pfeil
+        '.xloader-check {',
+        '  position: absolute; left: 50%; top: 50%; width: 20px; height: 20px;',
+        '  transform: translate(-50%, -50%) scale(.4); opacity: 0;',
+        '  color: rgb(0, 186, 124); pointer-events: none;',
+        '  transition: transform .25s cubic-bezier(.2, 1.6, .4, 1), opacity .15s ease;',
+        '}',
+        '.xloader-player-btn .xloader-check { width: 18px; height: 18px; }',
+        '.xloader-btn.is-done svg.xloader-icon { opacity: 0; transform: scale(.5); }',
+        '.xloader-check path { stroke-dasharray: 1; stroke-dashoffset: 1; stroke-width: 2.4 !important;',
+        '  transition: stroke-dashoffset .35s ease .1s; }',
+        '.xloader-btn.is-done .xloader-check { opacity: 1; transform: translate(-50%, -50%) scale(1);',
+        '  filter: drop-shadow(0 0 4px rgba(0, 186, 124, .6)); }',
+        '.xloader-btn.is-done .xloader-check path { stroke-dashoffset: 0; }',
+        '.xloader-btn.is-done { color: rgb(0, 186, 124) !important; }',
+        // Fehler: kurz schütteln
+        '.xloader-btn.is-error svg.xloader-icon { animation: xloader-shake .45s ease; }',
+        '@keyframes xloader-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-3px); }',
+        '  40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }',
+        '@keyframes xloader-pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }',
+        '@media (prefers-reduced-motion: reduce) {',
+        '  .xloader-btn svg, .xloader-btn svg path, .xloader-ring, .xloader-ring circle, .xloader-check, .xloader-check path, .xloader-progress {',
+        '    animation: none !important; transition: none !important; }',
+        '}',
         '.xloader-wrap.is-error > button > div,',
         '.xloader-btn.is-error > div { color: rgb(244, 33, 46); }',
         '.xloader-wrap.is-error > button > div > div > div,',
@@ -543,7 +612,7 @@
         // !important: Das Badge sitzt im Aktionsleisten-Button; dessen
         // Hover-Regel (.xloader-btn:hover > div) färbte den Text sonst in
         // der Hintergrundfarbe ein und blendete den Fortschritt aus.
-        '  background: rgb(29, 155, 240) !important;',
+        '  background: linear-gradient(135deg, rgb(29, 155, 240) 0%, rgb(120, 86, 255) 100%) !important;',
         '  color: #fff !important;',
         '  font-size: 11px;',
         '  font-weight: 700;',
@@ -552,6 +621,10 @@
         '  z-index: 5;',
         '  pointer-events: none;',
         '  box-sizing: border-box;',
+        '  font-variant-numeric: tabular-nums;',
+        '  box-shadow: 0 2px 8px rgba(29, 155, 240, .45), 0 0 0 1.5px rgba(255, 255, 255, .12) inset;',
+        '  letter-spacing: .2px;',
+        '  animation: xloader-pop .18s ease-out;',
         '}'
     ].join('\n');
 
@@ -591,6 +664,7 @@
             'notice.cacheCleared': 'Media cache cleared.',
             'btn.download': 'Download media',
             'btn.busy': 'Downloading – click again to cancel',
+            'btn.saved': 'Saved to Downloads',
             'cancel.title': 'Cancel download?',
             'cancel.yes': 'Yes',
             'cancel.no': 'No',
@@ -621,6 +695,7 @@
             'notice.cacheCleared': 'Medien-Cache geleert.',
             'btn.download': 'Medien herunterladen',
             'btn.busy': 'Download läuft – erneut klicken zum Abbrechen',
+            'btn.saved': 'Im Download-Ordner gespeichert',
             'cancel.title': 'Download abbrechen?',
             'cancel.yes': 'Ja',
             'cancel.no': 'Nein',
@@ -651,6 +726,7 @@
             'notice.cacheCleared': 'Кэш медиа очищен.',
             'btn.download': 'Скачать медиа',
             'btn.busy': 'Идёт загрузка – нажмите ещё раз для отмены',
+            'btn.saved': 'Сохранено в «Загрузки»',
             'cancel.title': 'Отменить загрузку?',
             'cancel.yes': 'Да',
             'cancel.no': 'Нет',
@@ -2862,6 +2938,7 @@
     function flashError(btn, message) {
         var previousTitle = btn.title;
         var wrap = getWrap(btn);
+        ensureDecor(btn);
         btn.classList.add('is-error');
         if (wrap) wrap.classList.add('is-error');
         btn.title = message;
@@ -2890,7 +2967,101 @@
      * Sichtbare Fortschrittsanzeige: kleines Badge über dem Button-Wrapper.
      * Erscheint nur während eines Downloads (hideProgress blendet es aus).
      */
+    var SVG_NS = 'http://www.w3.org/2000/svg';
+    var RING_C = 2 * Math.PI * 15;
+    var ringCounter = 0;
+
+    /** Ring und Haken einmalig neben das Icon setzen (gleicher Mittelpunkt). */
+    function ensureDecor(btn) {
+        if (!btn || !btn.querySelector) return null;
+        var icon = btn.querySelector('svg.xloader-icon');
+        var host = icon && icon.parentNode;
+        if (!host) return null;
+        var ring = host.querySelector('.xloader-ring');
+        if (!ring) {
+            try {
+                if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+            } catch (e) { host.style.position = 'relative'; }
+            ring = document.createElementNS(SVG_NS, 'svg');
+            ring.setAttribute('class', 'xloader-ring');
+            ring.setAttribute('viewBox', '0 0 36 36');
+            ring.setAttribute('aria-hidden', 'true');
+            var gradId = 'xloader-grad-' + (++ringCounter);
+            var defs = document.createElementNS(SVG_NS, 'defs');
+            var grad = document.createElementNS(SVG_NS, 'linearGradient');
+            grad.setAttribute('id', gradId);
+            grad.setAttribute('x1', '0');
+            grad.setAttribute('y1', '0');
+            grad.setAttribute('x2', '1');
+            grad.setAttribute('y2', '1');
+            [['0%', 'rgb(29, 155, 240)'], ['100%', 'rgb(120, 86, 255)']].forEach(function (st) {
+                var stop = document.createElementNS(SVG_NS, 'stop');
+                stop.setAttribute('offset', st[0]);
+                stop.setAttribute('stop-color', st[1]);
+                grad.appendChild(stop);
+            });
+            defs.appendChild(grad);
+            ring.appendChild(defs);
+            ['xloader-ring-track', 'xloader-ring-bar'].forEach(function (cls) {
+                var c = document.createElementNS(SVG_NS, 'circle');
+                c.setAttribute('class', cls);
+                c.setAttribute('cx', '18');
+                c.setAttribute('cy', '18');
+                c.setAttribute('r', '15');
+                if (cls === 'xloader-ring-bar') {
+                    c.setAttribute('stroke', 'url(#' + gradId + ')');
+                    c.setAttribute('stroke-dasharray', String(RING_C));
+                    c.setAttribute('stroke-dashoffset', String(RING_C));
+                }
+                ring.appendChild(c);
+            });
+            host.appendChild(ring);
+            var check = document.createElementNS(SVG_NS, 'svg');
+            check.setAttribute('class', 'xloader-check');
+            check.setAttribute('viewBox', '0 0 24 24');
+            check.setAttribute('aria-hidden', 'true');
+            var path = document.createElementNS(SVG_NS, 'path');
+            path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
+            path.setAttribute('pathLength', '1');
+            check.appendChild(path);
+            host.appendChild(check);
+        }
+        return ring;
+    }
+
+    function setRing(btn, value) {
+        var ring = ensureDecor(btn);
+        if (!ring) return;
+        var bar = ring.querySelector('.xloader-ring-bar');
+        var known = typeof value === 'number' && isFinite(value);
+        ring.classList.add('is-visible');
+        ring.classList.toggle('is-indeterminate', !known);
+        bar.setAttribute('stroke-dasharray', String(RING_C));
+        var pct = known ? Math.max(0, Math.min(100, value)) : 25;
+        bar.setAttribute('stroke-dashoffset', String(RING_C * (1 - pct / 100)));
+    }
+
+    function hideRing(btn) {
+        var ring = btn && btn.querySelector ? btn.querySelector('.xloader-ring') : null;
+        if (ring) ring.classList.remove('is-visible', 'is-indeterminate');
+    }
+
+    /** Kurzer Erfolgszustand: grüner Haken, Tooltip "Gespeichert". */
+    function flashSuccess(btn) {
+        if (!btn || !btn.classList) return;
+        ensureDecor(btn);
+        var previousTitle = btn.title;
+        var message = t('btn.saved');
+        btn.classList.add('is-done');
+        btn.title = message;
+        setTimeout(function () {
+            btn.classList.remove('is-done');
+            if (btn.title === message) btn.title = previousTitle;
+        }, CONFIG.successFlashMs);
+    }
+
     function showProgress(btn, value) {
+        setRing(btn, value);
         var wrap = getWrap(btn) || btn;
         if (!wrap.style.position) wrap.style.position = 'relative';
         var badge = wrap.querySelector('.xloader-progress');
@@ -2904,6 +3075,7 @@
     }
 
     function hideProgress(btn) {
+        hideRing(btn);
         var wrap = getWrap(btn) || btn;
         var badge = wrap.querySelector('.xloader-progress');
         if (badge) badge.style.display = 'none';
@@ -2964,11 +3136,15 @@
         }
     }
 
-    function hideTaskProgress(task) {
+    /** Nur der Ring (ohne Badge), z. B. bei kleinen Dateien. */
+    function setTaskRing(task, value) {
         if (!task) return;
         task.progressVisible = false;
         pruneTaskButtons(task);
-        for (var i = 0; i < task.buttons.length; i++) hideProgress(task.buttons[i]);
+        for (var i = 0; i < task.buttons.length; i++) {
+            hideProgress(task.buttons[i]);
+            setRing(task.buttons[i], value);
+        }
     }
 
     function isTweetDetailView(tweetId) {
@@ -3340,6 +3516,7 @@
         var selectedFile = null;
         var selectedFilename = null;
         var retryItems = null;
+        var savedCount = 0;
         var usedFastItems = false;
 
         try {
@@ -3460,7 +3637,10 @@
                                 return;
                             }
                             if (!progress.segmented && total < CONFIG.progressBadgeMinBytes) {
-                                hideTaskProgress(task);
+                                // Kleine Datei: kein Prozent-Badge, aber der Ring
+                                // zeigt weiterhin den Fortschritt.
+                                var smallDone = Number(progress.done);
+                                setTaskRing(task, isFinite(smallDone) ? Math.round(smallDone * 100 / total) : null);
                                 return;
                             }
                             // Tampermonkey liefert { done, total } (Bytes) — percent
@@ -3498,6 +3678,7 @@
                         }
                         filename = sink.name;
                         ensureNotCancelled(task.signal);
+                        savedCount++;
                         log.info('Gespeichert: ' + filename);
                     } catch (err) {
                         if (isCancellation(err, task.signal)) return;
@@ -3548,6 +3729,12 @@
             }
         }
         if (errorMessage) flashError(task.btn || btn, errorMessage);
+        else if (savedCount > 0) {
+            var doneButtons = task.buttons.length ? task.buttons : [btn];
+            for (var d = 0; d < doneButtons.length; d++) {
+                if (doneButtons[d].isConnected !== false) flashSuccess(doneButtons[d]);
+            }
+        }
     }
 
     /**
@@ -3618,7 +3805,7 @@
         var svg = document.createElementNS(ns, 'svg');
         svg.setAttribute('viewBox', '0 0 24 24');
         svg.setAttribute('aria-hidden', 'true');
-        if (className) svg.setAttribute('class', className);
+        svg.setAttribute('class', (className ? className + ' ' : '') + 'xloader-icon');
         ['M12 3.5v10.5', 'M6.5 9.5 12 15l5.5-5.5', 'M4.5 19.5h15'].forEach(function (d) {
             var path = document.createElementNS(ns, 'path');
             path.setAttribute('d', d);
@@ -3959,7 +4146,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.47 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.48 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

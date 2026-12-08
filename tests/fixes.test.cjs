@@ -37,6 +37,10 @@ const CONFIG = {
 // ---- Stubs für Nachbarfunktionen ----
 const log = { info() {}, warn() {}, error() {} };
 function createButton() { return null; }            // Aktionsleiste fehlt
+function ensurePlayerButtons() {}                    // Player-Steuerleiste separat geprüft
+function ownXloaderButtons(tweet, kind) {
+  return tweet.querySelectorAll('button[' + CONFIG.btnAttribute + (kind ? '="' + kind + '"' : '') + ']');
+}
 function observeForPrefetch() {}
 const runningDownloadsByTweet = new Map();
 function bindRunningDownloadButton(task, btn) { task.reboundButton = btn; }
@@ -44,6 +48,7 @@ const runningDownloads = new WeakMap();
 function detachRunningDownloadButton(task, btn) { task.detachedButton = btn; runningDownloads.delete(btn); }
 let apiResponse = { media: [{ url: 'https://pbs.twimg.com/media/API.jpg?name=orig', ext: 'jpg' }] };
 function fetchTweetData() { return Promise.resolve({}); }
+function fetchSyndicationData() { return Promise.reject(new Error('Syndication HTTP 404')); } // API-Pfad testen
 function parseApiData() { return apiResponse; }
 function renderedTweetMedia() { return []; } // Isolierter Legacy-Fix-Harness; echte Props separat getestet.
 function ensureNotCancelled(signal) { if (signal && signal.aborted) throw new Error('abgebrochen'); }

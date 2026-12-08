@@ -44,13 +44,18 @@ test('expired activation uses legacy fallback',async()=>{const f=fixture();f.con
 for(const name of ['SecurityError','NotSupportedError','TypeError'])test(name+' uses legacy fallback',async()=>{const f=fixture();f.context.window.showSaveFilePicker=()=>{const e=Error();e.name=name;throw e};assert.equal(await f.context.selectDownloadFile('a'),null)});
 test('picker cancellation is not retried as legacy download',async()=>{const f=clickFixture({cancel:true}),btn={};await f.context.onDownloadClick({},btn);assert.deepEqual(f.state.events,['picker']);assert.equal(btn.disabled,false)});
 test('video player of a quoted tweet does not belong to the outer tweet',()=>{
- const fn=source.slice(source.indexOf('function playerBelongsToTweet('),source.indexOf('function getCookies('));
+ const fn=source.slice(source.indexOf('function articleStatusHref('),source.indexOf('function getCookies('));
  assert.ok(fn.includes('playerBelongsToTweet'),'playerBelongsToTweet nicht gefunden');
- const ctx={};vm.createContext(ctx);vm.runInContext(fn,ctx);
- const link=href=>({closest:()=>href===null?null:{getAttribute:()=>href}});
+ const ctx={CONFIG:{tweetSelector:'article'}};vm.createContext(ctx);vm.runInContext(fn,ctx);
+ const link=href=>({closest:sel=>sel==='article'||href===null?null:{getAttribute:()=>href}});
  assert.equal(ctx.playerBelongsToTweet(link('/author/status/123/video/1'),'123'),true);
  assert.equal(ctx.playerBelongsToTweet(link('/other/status/999/video/1'),'123'),false);
  assert.equal(ctx.playerBelongsToTweet(link(null),'123'),false);
+ // Neue X-Web-App (Dez. 2026): kein Link um den Player, data-href am article-Container
+ const art=href=>({parentElement:{getAttribute:n=>n==='data-href'?href:null}});
+ const player=href=>({closest:sel=>sel==='article'?art(href):null});
+ assert.equal(ctx.playerBelongsToTweet(player('/author/status/123'),'123'),true);
+ assert.equal(ctx.playerBelongsToTweet(player('/quoted/status/999'),'123'),false);
 });
 test('rejected .mp4 picker keeps running with the correct extension',async()=>{
  const f=clickFixture({cached:true,picker:true});

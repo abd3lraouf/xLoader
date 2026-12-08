@@ -1,16 +1,16 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/immerzu/xLoader
-// @version      1.0.43
+// @version      1.0.44
 // @description  Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Schnelle Dateiauswahl vor dem Streaming, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung, GM_download-Fallback und Dateinamenoptionen.
 // @description:en Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Fast file selection before streaming, reliable media resolution in timelines and individual posts, progress, cancel confirmation, GM_download fallback and filename options.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Быстрый выбор файла до потоковой передачи, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены, резервный GM_download и настройка имён файлов.
 // @author       xLoader
 // @license      MIT
-// @homepageURL  https://github.com/immerzu/xLoader
-// @supportURL   https://github.com/immerzu/xLoader/issues
-// @updateURL    https://raw.githubusercontent.com/immerzu/xLoader/main/xLoader.user.js
-// @downloadURL  https://raw.githubusercontent.com/immerzu/xLoader/main/xLoader.user.js
+// @homepageURL  https://github.com/abd3lraouf/xLoader
+// @supportURL   https://github.com/abd3lraouf/xLoader/issues
+// @updateURL    https://raw.githubusercontent.com/abd3lraouf/xLoader/main/xLoader.user.js
+// @downloadURL  https://raw.githubusercontent.com/abd3lraouf/xLoader/main/xLoader.user.js
 // @match        https://x.com/*
 // @match        https://twitter.com/*
 // @grant        GM_download
@@ -29,6 +29,18 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.44 (neue X-Web-App, Dezember 2026)
+ *  - X hat die Web-App neu gebaut: Posts sind schlichte <article> ohne
+ *    data-testid, Zitate verschachtelte <article>. Post-Erkennung, Status-ID
+ *    (data-href des role="link"-Containers), Handle und Aktionsleiste
+ *    ([data-engagement-action]) entsprechend angepasst. Der Button erscheint
+ *    wieder in der Aktionsleiste (nach "Teilen").
+ *  - Neuer Download-Button direkt in der Steuerleiste jedes Video-Players,
+ *    links neben der Zeitanzeige. Er lädt nur das Video dieses Players.
+ *  - Die Conversation-API liefert nur noch 404. Syndication ist jetzt die
+ *    erste Quelle (progressive MP4 bis 4K); die alte API wird nach zwei 404
+ *    für die Sitzung übersprungen, damit der Speicherdialog sofort kommt.
+ * ---------------------------------------------------------------------------
  * xLoader v1.0.43 (Dateiauswahl und zitierte Videos)
  *  - Ein Video-Player im selben article wird nur noch dem Tweet zugeordnet,
  *    wenn sein Status-Link auf dessen eigene ID zeigt. Ein Video aus einem
@@ -411,7 +423,11 @@
     // ============================ Konfiguration ============================
 
     const CONFIG = {
-        tweetSelector: 'article[data-testid="tweet"]',
+        // Seit dem X-Web-App-Umbau (Dez. 2026) tragen Posts kein
+        // data-testid mehr; ein Post ist ein schlichtes <article>, ein
+        // zitierter Post ein verschachteltes <article>. Das alte
+        // article[data-testid="tweet"] ist darin enthalten.
+        tweetSelector: 'article',
         actionBarSelector: 'div[role="group"]',
         // Kandidaten für Medien-URLs im DOM (Fallback für Bilder)
         mediaSelectors: ['img', 'video', 'source'],
@@ -471,6 +487,11 @@
         '.xloader-wrap:active > button > div > div > div,',
         '.xloader-btn:active > div > div > div { background-color: rgba(29, 155, 240, 0.2); }',
         '.xloader-btn:disabled { opacity: 0.5; cursor: default; }',
+        // Neue X-Web-App: Button in der Engagement-Leiste und im Video-Player
+        '.xloader-btn.x-engagement-button:hover { color: rgb(29, 155, 240); }',
+        '.xloader-btn.is-error { color: rgb(244, 33, 46) !important; }',
+        '.xloader-player-wrap { display: flex; position: relative; }',
+        '.xloader-player-btn svg { width: 18px; height: 18px; }',
         '.xloader-wrap.is-error > button > div,',
         '.xloader-btn.is-error > div { color: rgb(244, 33, 46); }',
         '.xloader-wrap.is-error > button > div > div > div,',
@@ -1205,7 +1226,7 @@
             // liegen auch die Medien (tweetPhoto/videoPlayer); ein Filter auf
             // div[data-testid="tweet"] würde ALLE Medien des eigenen Tweets
             // verwerfen und den DOM-Fallback/mergeDomItems lahmlegen.
-            if (el.closest('article[data-testid="tweet"]') !== tweet) continue;
+            if (el.closest(CONFIG.tweetSelector) !== tweet) continue;
 
             if (el.tagName === 'IMG') {
                 add(bestImageUrl(el));
@@ -1223,7 +1244,7 @@
         var containers = tweet.querySelectorAll(CONFIG.containerSelector);
         for (var c = 0; c < containers.length; c++) {
             var box = containers[c];
-            if (box.closest('article[data-testid="tweet"]') !== tweet) continue;
+            if (box.closest(CONFIG.tweetSelector) !== tweet) continue;
             var bgUrls = urlsFromStyle(box);
             for (var b = 0; b < bgUrls.length; b++) add(bgUrls[b]);
             for (var d = 0; d < CONFIG.dataUrlAttrs.length; d++) {
@@ -1239,14 +1260,37 @@
      * Wird von hasMediaIndicator und getTweetId genutzt.
      */
     function findMediaElement(tweet) {
+        // Eigene Medien zuerst: In der neuen X-Web-App ist ein zitierter Post
+        // ein verschachteltes <article>. Hat der äußere Post selbst ein Video
+        // und der zitierte ein Bild, darf das Bild nicht den Ausschlag geben.
+        // Im alten DOM liegt alles im selben article (Verhalten unverändert).
         var imgs = tweet.querySelectorAll('img');
+        var videos = tweet.querySelectorAll('video');
+        var fallback = null;
         for (var i = 0; i < imgs.length; i++) {
             var src = (imgs[i].getAttribute('src') || '') + ' ' + (imgs[i].getAttribute('srcset') || '');
-            if (src.indexOf('pbs.twimg.com/media/') !== -1) return imgs[i];
-            if (src.indexOf('pbs.twimg.com/card_img/') !== -1) return imgs[i];
-            if (/amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb/.test(src)) return imgs[i];
+            if (src.indexOf('pbs.twimg.com/media/') === -1 &&
+                src.indexOf('pbs.twimg.com/card_img/') === -1 &&
+                !/amplify_video_thumb|ext_tw_video_thumb|tweet_video_thumb/.test(src)) continue;
+            if (!imgs[i].closest || imgs[i].closest(CONFIG.tweetSelector) === tweet) return imgs[i];
+            if (!fallback) fallback = imgs[i];
         }
-        return tweet.querySelector('video') || null;
+        for (var v = 0; v < videos.length; v++) {
+            if (!videos[v].closest || videos[v].closest(CONFIG.tweetSelector) === tweet) return videos[v];
+            if (!fallback) fallback = videos[v];
+        }
+        return fallback;
+    }
+
+    /**
+     * Status-Pfad des Posts aus dem neuen X-DOM: Das <article> liegt direkt in
+     * einem div[role="link"] (bzw. data-slot="embedded-tweet-frame" bei
+     * Zitaten) mit data-href="/handle/status/ID". Liefert null im alten DOM.
+     */
+    function articleStatusHref(tweet) {
+        var parent = tweet && tweet.parentElement;
+        var href = parent && parent.getAttribute ? (parent.getAttribute('data-href') || '') : '';
+        return /\/status\/\d+/.test(href) ? href : null;
     }
 
     /**
@@ -1268,7 +1312,11 @@
      */
     function playerBelongsToTweet(player, tweetId) {
         var link = player && player.closest ? player.closest('a[href*="/status/"]') : null;
-        var match = link ? (link.getAttribute('href') || '').match(/\/status\/(\d+)/) : null;
+        var href = link ? (link.getAttribute('href') || '') : '';
+        // Neue X-Web-App: kein Link um den Player; maßgeblich ist das
+        // nächstgelegene <article> und dessen data-href.
+        if (!href && player && player.closest) href = articleStatusHref(player.closest(CONFIG.tweetSelector)) || '';
+        var match = href.match(/\/status\/(\d+)/);
         return !!match && match[1] === String(tweetId);
     }
 
@@ -1361,7 +1409,33 @@
      * Bearer-Token (Guest oder Live), x-csrf-token aus Cookie ct0,
      * x-twitter-active-user, ggf. x-guest-token.
      */
+    // Die Conversation-API (/i/api/2/timeline/conversation) liefert seit dem
+    // X-Web-App-Umbau (Dez. 2026) nur noch 404. Nach zwei 404 ohne einen
+    // Erfolg wird sie für diese Sitzung übersprungen: kein Zeitverlust vor
+    // dem Speicherdialog, keine sinnlosen Prefetch-Anfragen.
+    var conversationApi404s = 0;
+    var conversationApiWorked = false;
+    function conversationApiGone() {
+        return !conversationApiWorked && conversationApi404s >= 2;
+    }
+
     async function fetchTweetData(statusId, signal) {
+        if (conversationApiGone()) {
+            var goneErr = new Error('API HTTP 404 (Conversation-API entfernt)');
+            goneErr.status = 404;
+            throw goneErr;
+        }
+        try {
+            var result = await fetchConversationData(statusId, signal);
+            conversationApiWorked = true;
+            return result;
+        } catch (err) {
+            if (err && err.status === 404) conversationApi404s++;
+            throw err;
+        }
+    }
+
+    async function fetchConversationData(statusId, signal) {
         var url = CONFIG.api.endpoint(statusId);
         var cookies = getCookies();
         var headers = {
@@ -1857,9 +1931,18 @@
         activePrefetches++;
         try {
             if (generation !== cacheGeneration) return;
-            var data = await fetchTweetData(tweetId);
+            // Zuerst die öffentliche Syndication-Antwort (liefert progressive
+            // MP4s), danach die alte Conversation-API als Fallback.
+            var parsed = { media: [] };
+            try {
+                parsed = parseApiData(await fetchSyndicationData(tweetId), tweetId);
+            } catch (syndicationErr) { /* Fallback unten */ }
             if (generation !== cacheGeneration) return;
-            var parsed = parseApiData(data, tweetId);
+            if (!parsed.media || !parsed.media.length) {
+                var data = await fetchTweetData(tweetId);
+                if (generation !== cacheGeneration) return;
+                parsed = parseApiData(data, tweetId);
+            }
             if (parsed.media && parsed.media.length) {
                 setCachedItems(tweetId, parsed.media);
                 prefetchRetries.delete(tweetId);
@@ -1938,12 +2021,20 @@
         // liefert ebenfalls die ID des eingebetteten Tweets). Ein closest() auf
         // div[data-testid="User-Name"] greift nicht — dort liegen keine Medien.
         var mediaEl = findMediaElement(tweet);
-        var mediaArticle = mediaEl ? mediaEl.closest('article[data-testid="tweet"]') : null;
+        var mediaArticle = mediaEl ? mediaEl.closest(CONFIG.tweetSelector) : null;
         var scope = (mediaArticle && mediaArticle !== tweet) ? mediaArticle : tweet;
         var userLink = scope.querySelector('div[data-testid="User-Name"] a[href^="/"]');
         var href = userLink ? (userLink.getAttribute('href') || '') : '';
         var m = href.match(/^\/([^/?#]+)/);
-        return m ? m[1] : 'unknown';
+        if (m) return m[1];
+        // Neue X-Web-App: kein User-Name-testid. Handle aus dem Status-Pfad.
+        var statusHref = articleStatusHref(scope);
+        if (!statusHref) {
+            var statusLink = scope.querySelector('a[href*="/status/"]');
+            statusHref = statusLink ? (statusLink.getAttribute('href') || '') : '';
+        }
+        var sm = statusHref.match(/^\/([^/?#]+)\/status\/\d+/);
+        return sm ? sm[1] : 'unknown';
     }
 
     function getTweetId(tweet) {
@@ -1955,9 +2046,18 @@
         var mediaEl = findMediaElement(tweet);
         if (mediaEl) {
             var mediaLink = mediaEl.closest('a[href*="/status/"]');
-            var mm0 = mediaLink ? (mediaLink.getAttribute('href') || '').match(/\/status\/(\d+)/) : null;
+            var mediaHref = mediaLink ? (mediaLink.getAttribute('href') || '') : '';
+            // Neue X-Web-App: Videos liegen in keinem Link; dann zählt das
+            // article (ggf. das verschachtelte Zitat), in dem das Medium liegt.
+            if (!mediaHref) mediaHref = articleStatusHref(mediaEl.closest(CONFIG.tweetSelector)) || '';
+            var mm0 = mediaHref.match(/\/status\/(\d+)/);
             if (mm0) return mm0[1];
         }
+
+        // 0b) Neue X-Web-App: data-href des umgebenden role="link"-Containers
+        var ownHref = articleStatusHref(tweet);
+        var om = ownHref ? ownHref.match(/\/status\/(\d+)/) : null;
+        if (om) return om[1];
 
         // 1) Zeitstempel-Link: zeigt garantiert auf die Haupt-Tweet-ID
         var timeEl = tweet.querySelector('time');
@@ -2922,19 +3022,36 @@
         var items = [];
         var apiFailed = false;
         var apiStatus = null;
+
+        // 1) Öffentliche Syndication-Antwort: an die Status-ID gebunden,
+        //    ansichtsunabhängig und mit progressiven MP4-Varianten. Seit dem
+        //    X-Web-App-Umbau (Dez. 2026) die primäre Quelle.
         try {
-            var data = await fetchTweetData(tweetId, signal);
-            items = parseApiData(data, tweetId).media;
-        } catch (apiErr) {
-            apiFailed = true;
-            apiStatus = apiErr.status || null;
-            log.warn('API-Fehler (' + apiErr.message + ').');
+            var syndication = await fetchSyndicationData(tweetId, signal);
+            items = parseApiData(syndication, tweetId).media;
+            if (items.length) log.info('Syndication-Medien ermittelt (' + items.length + ').');
+        } catch (syndicationErr) {
+            if (isCancellation(syndicationErr, signal)) throw syndicationErr;
+            log.warn('Syndication fehlgeschlagen: ' + syndicationErr.message);
         }
 
-        // Live-Token-Retry auch bei bereits gecachtem (möglicherweise veraltetem)
-        // Token versuchen — X.com rotiert diese Tokens regelmäßig; ein stale
-        // Token würde sonst jeden 401-Fall blockieren (Videos/GIFs brechen).
-        if (!items.length && apiStatus !== 429 && (apiFailed || !liveToken)) {
+        // 2) Alte Conversation-API (z. B. geschützte/altersbeschränkte Posts,
+        //    die Syndication nicht ausliefert).
+        if (!items.length) {
+            try {
+                var data = await fetchTweetData(tweetId, signal);
+                items = parseApiData(data, tweetId).media;
+            } catch (apiErr) {
+                if (isCancellation(apiErr, signal)) throw apiErr;
+                apiFailed = true;
+                apiStatus = apiErr.status || null;
+                log.warn('API-Fehler (' + apiErr.message + ').');
+            }
+        }
+
+        // 3) Live-Token-Retry: X.com rotiert Bearer-Tokens; ein veralteter
+        //    Token liefert 401/403. Bei 404 (Endpunkt entfernt) und 429 sinnlos.
+        if (!items.length && apiStatus !== 429 && apiStatus !== 404 && (apiFailed || !liveToken)) {
             log.info('Versuche Live-Bearer-Token-Retry …');
             try {
                 var token = await fetchLiveBearerToken(signal);
@@ -2947,28 +3064,12 @@
                     apiStatus = null; // zweiter Call war erfolgreich
                 }
             } catch (retryErr) {
+                if (isCancellation(retryErr, signal)) throw retryErr;
                 log.warn('Live-Token-Retry fehlgeschlagen: ' + retryErr.message);
             }
         }
 
-        // Die Timeline enthält je nach X-Rendering weder vollständige React-
-        // Props noch eine erfolgreiche Conversation-Antwort. Die öffentliche
-        // Syndication-Antwort ist an die Status-ID gebunden und liefert dieselben
-        // mediaDetails unabhängig davon, ob der Tweet geöffnet wurde.
-        if (!items.length) {
-            log.info('Versuche ansichtsunabhängigen Syndication-Fallback …');
-            try {
-                var syndication = await fetchSyndicationData(tweetId, signal);
-                items = parseApiData(syndication, tweetId).media;
-                if (items.length) {
-                    apiStatus = null;
-                    log.info('Syndication-Medien ermittelt (' + items.length + ').');
-                }
-            } catch (syndicationErr) {
-                log.warn('Syndication-Fallback fehlgeschlagen: ' + syndicationErr.message);
-            }
-        }
-
+        if (items.length) apiStatus = null;
         return { items: items, apiStatus: apiStatus };
     }
 
@@ -2979,7 +3080,7 @@
      * 5) Cache invalidieren. Fehler und Ausnahmen geben den Button in jedem
      * Fall wieder frei (finally), sonst bliebe er dauerhaft gesperrt.
      */
-    async function onDownloadClick(tweet, btn) {
+    async function onDownloadClick(tweet, btn, mediaId) {
         var tweetId = getTweetId(tweet);
         var active = runningDownloads.get(btn) || runningDownloadsByTweet.get(tweetId);
         if (active) {
@@ -3029,12 +3130,12 @@
             }
             if (cached && cached.length) {
                 log.info('Cache-Treffer für Tweet ' + tweetId + ' — sofortiger Download.');
-                items = cached;
+                items = filterItemsToMedia(cached, mediaId);
                 usedFastItems = true;
             } else {
                 if (mediaCache.has(tweetId)) mediaCache.delete(tweetId); // abgelaufen
                 var live = await loadItemsLive(tweetId, task.signal);
-                items = live.items;
+                items = filterItemsToMedia(live.items, mediaId);
                 apiStatus = live.apiStatus;
             }
             ensureNotCancelled(task.signal);
@@ -3059,7 +3160,7 @@
                 var refreshed = await loadItemsLive(tweetId, task.signal);
                 ensureNotCancelled(task.signal);
                 if (refreshed.items && refreshed.items.length) {
-                    items = preferFreshItems(items, refreshed.items);
+                    items = filterItemsToMedia(preferFreshItems(items, refreshed.items), mediaId);
                     apiStatus = refreshed.apiStatus;
                     log.info('Videoquelle nach Timeline-Dateiauswahl aktualisiert.');
                 } else {
@@ -3076,7 +3177,7 @@
             }
             // Immer DOM-Poster/Standbilder ergänzen — auch bei Cache-Treffer,
             // sonst fehlen Medien, die die API (bzw. der Prefetch) nicht liefert.
-            items = await mergeDomItems(tweet, items, task.signal);
+            items = filterItemsToMedia(await mergeDomItems(tweet, items, task.signal), mediaId);
             ensureNotCancelled(task.signal);
             if (selectedFile && items.length && items[0].ext !== 'mp4' && selectedFilename && /\.mp4$/i.test(selectedFilename)) {
                 // Die früh gewählte .mp4-Datei passt nicht zum ersten Medium
@@ -3227,6 +3328,16 @@
         if (errorMessage) flashError(task.btn || btn, errorMessage);
     }
 
+    /**
+     * Player-Button: nur das Medium dieses Players laden (bei Posts mit
+     * mehreren Videos). Ohne Treffer bleibt die vollständige Liste erhalten.
+     */
+    function filterItemsToMedia(items, mediaId) {
+        if (!mediaId || !items || !items.length) return items;
+        var only = items.filter(function (item) { return mediaIdOf(item.url) === mediaId; });
+        return only.length ? only : items;
+    }
+
     // ============================ Button-Injektion =========================
 
     /**
@@ -3236,50 +3347,212 @@
      * übernommen — kein eigenständiger, fest dimensionierter Button mehr.
      * Nur das Icon wird ersetzt, der Zähler per CSS ausgeblendet.
      */
-    function createButton(tweet) {
-        var actionBar = tweet.querySelector(CONFIG.actionBarSelector);
-        if (!actionBar) return null;
-        if (actionBar.querySelector('button[' + CONFIG.btnAttribute + ']')) return null;
-
-        var wrappers = Array.prototype.slice.call(actionBar.querySelectorAll(':scope > div'));
-        var source = null;
-        for (var i = wrappers.length - 1; i >= 0; i--) {
-            if (wrappers[i].querySelector('button')) {
-                source = wrappers[i];
-                break;
-            }
+    /** Nur Buttons, deren nächstgelegenes article dieser Post ist. */
+    function ownXloaderButtons(tweet, kind) {
+        var sel = 'button[' + CONFIG.btnAttribute + (kind ? '="' + kind + '"' : '') + ']';
+        var all = tweet.querySelectorAll(sel);
+        var own = [];
+        for (var i = 0; i < all.length; i++) {
+            if (!all[i].closest || all[i].closest(CONFIG.tweetSelector) === tweet) own.push(all[i]);
         }
-        if (!source) source = actionBar.querySelector('button');
-        if (!source) return null;
+        return own;
+    }
 
-        var clone = source.cloneNode(true);
-        var btn = clone.matches && clone.matches('button') ? clone : clone.querySelector('button');
-        if (!btn) return null;
+    /**
+     * Aktionsleiste des Posts. Alt: div[role="group"]. Neu (Dez. 2026): der
+     * role="group"-Container mit [data-engagement-action]-Buttons. Die
+     * Seek-Leiste des Video-Players trägt ebenfalls role="group" und steht im
+     * DOM davor; sie und Leisten zitierter Posts werden übersprungen.
+     */
+    function findActionBar(tweet) {
+        var groups = tweet.querySelectorAll(CONFIG.actionBarSelector);
+        var fallback = null;
+        for (var i = 0; i < groups.length; i++) {
+            var g = groups[i];
+            if (g.closest && g.closest(CONFIG.tweetSelector) !== tweet) continue;
+            if (g.querySelector('[data-engagement-action]')) return g;
+            if (g.querySelector('[role="slider"]')) continue;
+            if (!fallback) fallback = g;
+        }
+        return fallback;
+    }
 
-        // Icon ersetzen — das geklonte <svg> behält seine X.com-Größenklassen
-        var icon = clone.querySelector('svg');
-        if (icon) icon.innerHTML = SVG_ICON_INNER;
-
-        // X.com-Test-Attribute entfernen (der Klon darf nicht als echter
-        // Leisten-Button behandelt werden) und eigene Markierung setzen
-        btn.removeAttribute('data-testid');
-        btn.setAttribute(CONFIG.btnAttribute, '1');
+    function markButton(btn, kind) {
+        // X.com-Test-/Menü-Attribute entfernen (der Klon darf nicht als echter
+        // Leisten-Button oder Menü-Trigger behandelt werden), eigene Markierung
+        ['data-testid', 'id', 'aria-haspopup', 'aria-expanded', 'aria-pressed', 'aria-controls',
+            'data-engagement-action', 'data-base-ui-tooltip-trigger', 'data-base-ui-click-trigger',
+            'data-popup-open', 'data-pressed'].forEach(function (name) { btn.removeAttribute(name); });
+        if (btn.getAttribute('data-slot') === 'xds-menu-trigger') btn.setAttribute('data-slot', 'xds-button');
+        btn.setAttribute(CONFIG.btnAttribute, kind);
+        btn.setAttribute('type', 'button');
         btn.setAttribute('aria-label', 'Medien herunterladen');
         btn.title = 'Medien herunterladen';
-
-        if (clone !== btn) clone.classList.add('xloader-wrap');
         btn.classList.add('xloader-btn');
+    }
 
+    function makeDownloadIcon(className) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        if (className) svg.setAttribute('class', className);
+        ['M12 3.5v10.5', 'M6.5 9.5 12 15l5.5-5.5', 'M4.5 19.5h15'].forEach(function (d) {
+            var path = document.createElementNS(ns, 'path');
+            path.setAttribute('d', d);
+            svg.appendChild(path);
+        });
+        return svg;
+    }
+
+    function setButtonIcon(root) {
+        var icon = root.querySelector('svg');
+        if (!icon) return;
+        // Klassen (Größe) des X-Icons übernehmen, Inhalt ohne innerHTML ersetzen
+        var replacement = makeDownloadIcon(icon.getAttribute('class'));
+        icon.parentNode.replaceChild(replacement, icon);
+    }
+
+    function bindButtonClick(btn, tweet, mediaId) {
+        // Der Video-Player reagiert auf Pointer-Events seiner Fläche (Play/
+        // Pause, Medienansicht). Nichts davon darf bis dorthin durchdringen.
+        ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'dblclick'].forEach(function (type) {
+            btn.addEventListener(type, function (ev) { ev.stopPropagation(); });
+        });
         btn.addEventListener('click', function (ev) {
             ev.preventDefault();
             ev.stopPropagation();
-            onDownloadClick(tweet, btn);
+            onDownloadClick(tweet, btn, mediaId);
         });
+    }
 
-        actionBar.appendChild(clone);
+    /**
+     * Erzeugt den Download-Button durch Klonen eines vorhandenen X.com-
+     * Aktionsleisten-Buttons (letzter div-Wrapper mit Button). Dadurch werden
+     * Größe, Höhe, Abstände und responsives Verhalten der Leiste exakt
+     * übernommen — kein eigenständiger, fest dimensionierter Button mehr.
+     * Nur das Icon wird ersetzt, der Zähler per CSS ausgeblendet.
+     */
+    function createButton(tweet) {
+        var actionBar = findActionBar(tweet);
+        if (!actionBar) return null;
+        if (actionBar.querySelector('button[' + CONFIG.btnAttribute + ']')) return null;
+
+        var clone, btn;
+        var share = actionBar.querySelector('button[data-engagement-action="share"]');
+        if (share) {
+            // Neue X-Web-App: Teilen-Button klonen und direkt danach einsetzen
+            clone = share.cloneNode(true);
+            btn = clone;
+            setButtonIcon(btn);
+            markButton(btn, '1');
+            share.parentNode.insertBefore(btn, share.nextSibling);
+        } else {
+            var wrappers = Array.prototype.slice.call(actionBar.querySelectorAll(':scope > div'));
+            var source = null;
+            for (var i = wrappers.length - 1; i >= 0; i--) {
+                if (wrappers[i].querySelector('button')) {
+                    source = wrappers[i];
+                    break;
+                }
+            }
+            if (!source) source = actionBar.querySelector('button');
+            if (!source) return null;
+
+            clone = source.cloneNode(true);
+            btn = clone.matches && clone.matches('button') ? clone : clone.querySelector('button');
+            if (!btn) return null;
+            setButtonIcon(clone);
+            markButton(btn, '1');
+            if (clone !== btn) clone.classList.add('xloader-wrap');
+            actionBar.appendChild(clone);
+        }
+
+        bindButtonClick(btn, tweet, null);
         var activeTask = runningDownloadsByTweet.get(getTweetId(tweet));
         if (activeTask) bindRunningDownloadButton(activeTask, btn);
         return btn;
+    }
+
+    // ============================ Video-Player-Button ======================
+
+    /** Media-ID eines <video> aus Poster/Quelle (amplify_video_thumb/<id> …). */
+    function videoMediaId(video) {
+        var candidates = [video.getAttribute('poster'), video.getAttribute('src'), video.currentSrc];
+        var sources = video.querySelectorAll('source');
+        for (var i = 0; i < sources.length; i++) candidates.push(sources[i].getAttribute('src'));
+        for (var j = 0; j < candidates.length; j++) {
+            var id = candidates[j] ? mediaIdOf(candidates[j]) : null;
+            if (id) return id;
+        }
+        return null;
+    }
+
+    /**
+     * Rechte Gruppe der Player-Steuerleiste (Zeit, Ton, Einstellungen, PiP,
+     * Vollbild). Sprachunabhängig über die Struktur ermittelt: Container mit
+     * Klasse group/controls → letzte Zeile mit Buttons → deren letztes Kind.
+     */
+    function findPlayerControlCluster(video) {
+        var el = video.parentElement;
+        for (var depth = 0; el && depth < 4; depth++, el = el.parentElement) {
+            if (el.querySelectorAll('video').length > 1) return null;
+            var controls = el.querySelector('[class*="group/controls"]');
+            if (!controls) continue;
+            var rows = controls.children;
+            for (var r = rows.length - 1; r >= 0; r--) {
+                if (!rows[r].querySelector('button')) continue;
+                if (rows[r].children.length < 2) return null;
+                return rows[r].lastElementChild;
+            }
+            return null;
+        }
+        return null;
+    }
+
+    function createPlayerButton(tweet, video, cluster) {
+        var source = cluster.querySelector('button');
+        if (!source) return null;
+        var wrap = document.createElement('div');
+        wrap.className = 'xloader-wrap xloader-player-wrap';
+        var btn = document.createElement('button');
+        btn.className = source.className;
+        var style = source.getAttribute('style');
+        if (style) btn.setAttribute('style', style);
+        var slot = document.createElement('span');
+        slot.className = 'x-button-slot';
+        slot.style.opacity = '1';
+        slot.appendChild(makeDownloadIcon(null));
+        btn.appendChild(slot);
+        markButton(btn, 'player');
+        btn.classList.add('xloader-player-btn');
+        wrap.appendChild(btn);
+        // Links neben der Zeitanzeige (erstes Kind der rechten Gruppe)
+        cluster.insertBefore(wrap, cluster.firstChild);
+        bindButtonClick(btn, tweet, videoMediaId(video));
+        var activeTask = runningDownloadsByTweet.get(getTweetId(tweet));
+        if (activeTask) bindRunningDownloadButton(activeTask, btn);
+        return btn;
+    }
+
+    /** Setzt in jeden eigenen Video-Player des Posts einen Download-Button. */
+    function ensurePlayerButtons(tweet) {
+        var videos = tweet.querySelectorAll('video');
+        for (var i = 0; i < videos.length; i++) {
+            var video = videos[i];
+            if (video.closest && video.closest(CONFIG.tweetSelector) !== tweet) continue;
+            var cluster = findPlayerControlCluster(video);
+            if (!cluster) continue;
+            var existing = cluster.querySelector('button[' + CONFIG.btnAttribute + ']');
+            if (existing) {
+                var task = runningDownloadsByTweet.get(getTweetId(tweet));
+                if (task && runningDownloads.get(existing) !== task) bindRunningDownloadButton(task, existing);
+                continue;
+            }
+            if (createPlayerButton(tweet, video, cluster)) {
+                log.info('Player-Download-Button eingefügt für Tweet ' + getTweetId(tweet));
+            }
+        }
     }
 
     /**
@@ -3348,7 +3621,7 @@
         if (rechecks >= MAX_TWEET_RECHECKS) return;
         tweet.dataset.xloaderRechecked = String(rechecks + 1);
         setTimeout(function () {
-            if (tweet.isConnected && !tweet.querySelector('button[' + CONFIG.btnAttribute + ']')) {
+            if (tweet.isConnected && !ownXloaderButtons(tweet, '1').length) {
                 processTweet(tweet);
             }
         }, CONFIG.recheckDelayMs);
@@ -3356,7 +3629,8 @@
 
     function processTweet(tweet) {
         if (!tweet || !tweet.isConnected) return;
-        var existingButton = tweet.querySelector('button[' + CONFIG.btnAttribute + ']');
+        ensurePlayerButtons(tweet);
+        var existingButton = ownXloaderButtons(tweet, '1')[0];
         if (existingButton) {
             // X recycelt häufig nur Teile eines Tweets: Der xLoader-Button
             // bleibt dabei erhalten, sein Badge-Wrapper kann aber neu aufgebaut
@@ -3463,7 +3737,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.43 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.44 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

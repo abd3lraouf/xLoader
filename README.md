@@ -206,7 +206,7 @@ node tests/progressive-media.test.cjs
 node tests/i18n.test.cjs
 ```
 
-Passing subtests per file (2026-12-08, v1.0.48): dom-media 11, fixes 16, download-flow 40, hardening 23, progressive-media 17, i18n 6.
+Passing subtests per file (2026-12-08, v1.0.48): dom-media 11, fixes 16, download-flow 39, hardening 23, progressive-media 17, i18n 6.
 
 The v1.0.34-dev hardening and later fixes remain documented in their handovers. v1.0.43 passed the full local suite; the quoted-video file selection was reported by the user and fixed with regression tests. Publication evidence is recorded in [HANDOVER v1.0.43](memory/HANDOVER_v1.0.43.md); earlier evidence remains in the historical handovers.
 

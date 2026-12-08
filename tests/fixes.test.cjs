@@ -352,6 +352,8 @@ function showProgress() {}
 function flashError(btn, msg) { flashMessages.push(msg); }
 function flashSuccess() {}
 function setRing() {}
+function celebrateDownload() {}
+function tweetThumb() { return ''; }
 function downloadSelectedFile(url, file, onProgress) { downloads.push(file.name); return Promise.resolve(); }
 function hlsUrl() { return false; }
 function formatFilename() { return 'f'; }

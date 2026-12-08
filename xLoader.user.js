@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.48
+// @version      1.0.49
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, cancel confirmation and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbruchbestätigung und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, подтверждение отмены и настройка имён файлов.
@@ -29,6 +29,14 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.49 (Feier & Dateiflug)
+ *  - Nach dem Speichern: Konfetti und grüne Schockwelle am Button; eine
+ *    Dateikarte (Vorschaubild, Dateityp, bei ZIP gestapelt mit Anzahl) fliegt
+ *    im Bogen mit Funkenspur nach oben rechts und landet in einer Info-Karte
+ *    (Titel, Dateiname, Größe, grüner Haken, ablaufender Zeitbalken).
+ *  - Prozentzahl im Badge zählt weich hoch. Reduzierte Bewegung: nur die
+ *    Info-Karte, ohne Bewegung. Helles/dunkles X-Design wird erkannt.
+ *
  * xLoader v1.0.48 (Optik)
  *  - Fortschrittsring um das Icon (füllt sich mit dem Download, dreht sich
  *    solange die Größe unbekannt ist); Icon im Ring leicht verkleinert.
@@ -585,8 +593,50 @@
         '@keyframes xloader-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-3px); }',
         '  40% { transform: translateX(3px); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }',
         '@keyframes xloader-pop { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }',
+        // Feier: Konfetti, Schockwelle, Flugspur
+        '.xloader-spark, .xloader-wave, .xloader-trail { position: fixed; pointer-events: none; z-index: 2147483646; will-change: transform, opacity; }',
+        '.xloader-wave { border-radius: 50%; border: 2px solid rgb(0, 186, 124); box-shadow: 0 0 12px rgba(0, 186, 124, .6); box-sizing: border-box; }',
+        '.xloader-trail { width: 5px; height: 5px; border-radius: 50%; filter: blur(.3px); }',
+        // Dateikarte (fliegend und in der Info-Karte)
+        '.xloader-flycard, .xloader-toast-file { width: 40px; height: 50px; border-radius: 8px; overflow: hidden;',
+        '  background: linear-gradient(160deg, rgb(29, 155, 240), rgb(120, 86, 255)); box-sizing: border-box;',
+        '  border: 1.5px solid rgba(255, 255, 255, .85); }',
+        '.xloader-flycard { position: fixed; left: 0; top: 0; z-index: 2147483647; pointer-events: none;',
+        '  box-shadow: 0 10px 26px rgba(0, 0, 0, .4), 0 0 18px rgba(29, 155, 240, .45); will-change: transform; }',
+        '.xloader-flycard.is-stack, .xloader-toast-file.is-stack { box-shadow: 4px -4px 0 -1px rgba(120, 86, 255, .75), 8px -8px 0 -2px rgba(29, 155, 240, .5); overflow: visible; }',
+        '.xloader-file-thumb { position: absolute; left: 0; right: 0; top: 0; bottom: 14px; background-size: cover; background-position: center; border-radius: 6px 6px 0 0; }',
+        '.xloader-file-ext { position: absolute; left: 0; right: 0; bottom: 0; height: 14px; font: 800 8px/14px system-ui, sans-serif;',
+        '  letter-spacing: .6px; color: #fff; text-align: center; background: rgba(0, 0, 0, .28); border-radius: 0 0 6px 6px; }',
+        '.xloader-file-count { position: absolute; top: 2px; right: 2px; min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px;',
+        '  background: rgb(249, 24, 128); color: #fff; font: 800 8.5px/14px system-ui, sans-serif; text-align: center; box-sizing: border-box; }',
+        // Info-Karte oben rechts
+        '#xloader-toasts { position: fixed; top: 16px; right: 16px; display: flex; flex-direction: column; gap: 8px;',
+        '  z-index: 2147483647; pointer-events: none; }',
+        '.xloader-toast { position: relative; display: flex; align-items: center; gap: 12px; width: 300px; max-width: calc(100vw - 32px);',
+        '  padding: 10px 14px 12px 10px; border-radius: 16px; box-sizing: border-box; overflow: hidden;',
+        '  background: rgba(22, 24, 28, .9); color: rgb(231, 233, 234); border: 1px solid rgba(255, 255, 255, .09);',
+        '  box-shadow: 0 14px 36px rgba(0, 0, 0, .5); backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);',
+        '  font: 13px/1.35 TwitterChirp, -apple-system, "Segoe UI", system-ui, sans-serif; }',
+        '.xloader-toast.is-light { background: rgba(255, 255, 255, .94); color: rgb(15, 20, 25); border-color: rgba(0, 0, 0, .08);',
+        '  box-shadow: 0 14px 36px rgba(0, 0, 0, .16); }',
+        '.xloader-toast-file { position: relative; flex: none; opacity: 0; }',
+        '.xloader-toast.is-landed .xloader-toast-file { opacity: 1; }',
+        '.xloader-toast-badge { position: absolute; right: -5px; bottom: -5px; width: 18px; height: 18px; border-radius: 50%;',
+        '  background: rgb(0, 186, 124); box-shadow: 0 0 0 2px rgba(22, 24, 28, .95), 0 0 10px rgba(0, 186, 124, .7);',
+        '  display: flex; align-items: center; justify-content: center; transform: scale(0);',
+        '  transition: transform .35s cubic-bezier(.2, 1.8, .4, 1) .08s; z-index: 2; }',
+        '.xloader-toast.is-light .xloader-toast-badge { box-shadow: 0 0 0 2px #fff, 0 0 10px rgba(0, 186, 124, .5); }',
+        '.xloader-toast.is-landed .xloader-toast-badge { transform: scale(1); }',
+        '.xloader-toast-badge svg { width: 12px; height: 12px; }',
+        '.xloader-toast-badge path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }',
+        '.xloader-toast-text { min-width: 0; flex: 1; }',
+        '.xloader-toast-title { font-weight: 700; display: flex; align-items: center; gap: 6px; }',
+        '.xloader-toast-name { opacity: .75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }',
+        '.xloader-toast-meta { opacity: .55; font-size: 12px; font-variant-numeric: tabular-nums; }',
+        '.xloader-toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; transform-origin: left center;',
+        '  background: linear-gradient(90deg, rgb(0, 186, 124), rgb(29, 155, 240), rgb(120, 86, 255)); }',
         '@media (prefers-reduced-motion: reduce) {',
-        '  .xloader-btn svg, .xloader-btn svg path, .xloader-ring, .xloader-ring circle, .xloader-check, .xloader-check path, .xloader-progress {',
+        '  .xloader-btn svg, .xloader-btn svg path, .xloader-ring, .xloader-ring circle, .xloader-check, .xloader-check path, .xloader-progress, .xloader-toast-badge {',
         '    animation: none !important; transition: none !important; }',
         '}',
         '.xloader-wrap.is-error > button > div,',
@@ -665,6 +715,7 @@
             'btn.download': 'Download media',
             'btn.busy': 'Downloading – click again to cancel',
             'btn.saved': 'Saved to Downloads',
+            'toast.files': '{n} files',
             'cancel.title': 'Cancel download?',
             'cancel.yes': 'Yes',
             'cancel.no': 'No',
@@ -696,6 +747,7 @@
             'btn.download': 'Medien herunterladen',
             'btn.busy': 'Download läuft – erneut klicken zum Abbrechen',
             'btn.saved': 'Im Download-Ordner gespeichert',
+            'toast.files': '{n} Dateien',
             'cancel.title': 'Download abbrechen?',
             'cancel.yes': 'Ja',
             'cancel.no': 'Nein',
@@ -727,6 +779,7 @@
             'btn.download': 'Скачать медиа',
             'btn.busy': 'Идёт загрузка – нажмите ещё раз для отмены',
             'btn.saved': 'Сохранено в «Загрузки»',
+            'toast.files': 'файлов: {n}',
             'cancel.title': 'Отменить загрузку?',
             'cancel.yes': 'Да',
             'cancel.no': 'Нет',
@@ -2399,6 +2452,10 @@
         var m = /\.([a-z0-9]+)$/i.exec(String(name || ''));
         return (m && MIME_BY_EXT[m[1].toLowerCase()]) || 'application/octet-stream';
     }
+    function renameExtOf(name) {
+        var m = /\.([a-z0-9]+)$/i.exec(String(name || ''));
+        return m ? m[1].toLowerCase() : '';
+    }
     function renameExt(name, ext) {
         return String(name).replace(/\.[a-z0-9]+$/i, '') + '.' + ext;
     }
@@ -3060,6 +3117,284 @@
         }, CONFIG.successFlashMs);
     }
 
+    // ============================ Feier & Dateiflug =======================
+    // Nach dem Speichern: Konfetti und Schockwelle am Button, eine Dateikarte
+    // fliegt im Bogen nach oben rechts und landet in einer Info-Karte
+    // ("Im Download-Ordner gespeichert", Name, Größe). Bei reduzierter
+    // Bewegung erscheint nur die Info-Karte, ohne Bewegung.
+
+    function prefersReducedMotion() {
+        try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+        catch (e) { return false; }
+    }
+
+    function isLightPage() {
+        try {
+            var m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(document.body).backgroundColor || '');
+            if (!m) return false;
+            return (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) > 150;
+        } catch (e) { return false; }
+    }
+
+    function formatBytes(n) {
+        n = Number(n) || 0;
+        if (n < 1024) return n + ' B';
+        if (n < 1024 * 1024) return (n / 1024).toFixed(n < 10240 ? 1 : 0) + ' KB';
+        if (n < 1024 * 1024 * 1024) return (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB';
+        return (n / 1073741824).toFixed(1) + ' GB';
+    }
+
+    function safeThumbUrl(url) {
+        url = String(url || '');
+        if (!/^https:\/\/(pbs|video)\.twimg\.com\//.test(url) || /["'\\()\s]/.test(url)) return '';
+        return url;
+    }
+
+    /** Vorschaubild für die Dateikarte: Poster des Videos bzw. erstes Bild. */
+    function tweetThumb(tweet, mediaId) {
+        if (!tweet || !tweet.querySelectorAll) return '';
+        var own = function (el) { return !el.closest || el.closest(CONFIG.tweetSelector) === tweet; };
+        var videos = tweet.querySelectorAll('video');
+        for (var i = 0; i < videos.length; i++) {
+            if (!own(videos[i])) continue;
+            if (mediaId && videoMediaId(videos[i]) && videoMediaId(videos[i]) !== mediaId) continue;
+            var poster = safeThumbUrl(videos[i].poster);
+            if (poster) return poster;
+        }
+        var imgs = tweet.querySelectorAll('img[src*="pbs.twimg.com/"]');
+        for (var j = 0; j < imgs.length; j++) {
+            if (!own(imgs[j]) || /profile_images|emoji/.test(imgs[j].src)) continue;
+            var src = safeThumbUrl(imgs[j].src);
+            if (src) return src;
+        }
+        return '';
+    }
+
+    function fxAnimate(el, frames, opts) {
+        if (typeof el.animate !== 'function') { el.remove(); return null; }
+        var a = el.animate(frames, opts);
+        a.onfinish = function () { el.remove(); };
+        return a;
+    }
+
+    var CONFETTI = ['#1d9bf0', '#7856ff', '#00ba7c', '#ffd400', '#f91880', '#ff7a00'];
+
+    function burstConfetti(cx, cy) {
+        var count = 28;
+        for (var i = 0; i < count; i++) {
+            var p = document.createElement('div');
+            p.className = 'xloader-spark';
+            var strip = i % 3 === 0;
+            var size = 5 + Math.random() * 4.5;
+            p.style.left = cx + 'px';
+            p.style.top = cy + 'px';
+            p.style.width = size + 'px';
+            p.style.height = (strip ? size * 2.4 : size) + 'px';
+            p.style.borderRadius = strip ? '2px' : '50%';
+            p.style.background = CONFETTI[i % CONFETTI.length];
+            document.body.appendChild(p);
+            var angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.5;
+            var dist = 38 + Math.random() * 48;
+            var dx = Math.cos(angle) * dist, dy = Math.sin(angle) * dist;
+            var rot = (Math.random() - 0.5) * 540;
+            fxAnimate(p, [
+                { transform: 'translate(-50%, -50%) translate(0, 0) scale(.4) rotate(0deg)', opacity: 1 },
+                { transform: 'translate(-50%, -50%) translate(' + dx + 'px, ' + dy + 'px) scale(1) rotate(' + (rot * 0.6) + 'deg)', opacity: 1, offset: 0.55 },
+                { transform: 'translate(-50%, -50%) translate(' + (dx * 1.25) + 'px, ' + (dy * 1.25 + 34) + 'px) scale(.5) rotate(' + rot + 'deg)', opacity: 0 }
+            ], { duration: 850 + Math.random() * 400, easing: 'cubic-bezier(.12, .7, .3, 1)' });
+        }
+    }
+
+    function shockwave(cx, cy, size) {
+        var w = document.createElement('div');
+        w.className = 'xloader-wave';
+        w.style.left = cx + 'px';
+        w.style.top = cy + 'px';
+        w.style.width = w.style.height = size + 'px';
+        document.body.appendChild(w);
+        fxAnimate(w, [
+            { transform: 'translate(-50%, -50%) scale(.7)', opacity: 0.9 },
+            { transform: 'translate(-50%, -50%) scale(2.3)', opacity: 0 }
+        ], { duration: 650, easing: 'cubic-bezier(.2, .7, .3, 1)' });
+    }
+
+    function toastHost() {
+        var host = document.getElementById('xloader-toasts');
+        if (!host) {
+            host = document.createElement('div');
+            host.id = 'xloader-toasts';
+            document.body.appendChild(host);
+        }
+        return host;
+    }
+
+    function makeFileVisual(className, info, thumb) {
+        var el = document.createElement('div');
+        el.className = className + (info.count > 1 ? ' is-stack' : '');
+        var img = document.createElement('div');
+        img.className = 'xloader-file-thumb';
+        if (thumb) img.style.backgroundImage = 'url("' + thumb + '")';
+        el.appendChild(img);
+        var ext = document.createElement('div');
+        ext.className = 'xloader-file-ext';
+        ext.textContent = String(info.ext || 'file').toUpperCase();
+        el.appendChild(ext);
+        if (info.count > 1) {
+            var n = document.createElement('div');
+            n.className = 'xloader-file-count';
+            n.textContent = String(info.count);
+            el.appendChild(n);
+        }
+        return el;
+    }
+
+    function showSavedToast(info, thumb, still) {
+        var toast = document.createElement('div');
+        toast.className = 'xloader-toast' + (isLightPage() ? ' is-light' : '');
+        toast.setAttribute('role', 'status');
+        var file = makeFileVisual('xloader-toast-file', info, thumb);
+        var badge = document.createElement('div');
+        badge.className = 'xloader-toast-badge';
+        var ns = 'http://www.w3.org/2000/svg';
+        var svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        var path = document.createElementNS(ns, 'path');
+        path.setAttribute('d', 'M5 12.5l4.5 4.5L19 7.5');
+        svg.appendChild(path);
+        badge.appendChild(svg);
+        file.appendChild(badge);
+        toast.appendChild(file);
+        var text = document.createElement('div');
+        text.className = 'xloader-toast-text';
+        var title = document.createElement('div');
+        title.className = 'xloader-toast-title';
+        title.textContent = t('btn.saved');
+        var name = document.createElement('div');
+        name.className = 'xloader-toast-name';
+        name.textContent = info.name || '';
+        var meta = document.createElement('div');
+        meta.className = 'xloader-toast-meta';
+        meta.textContent = formatBytes(info.size) + (info.count > 1 ? ' · ' + t('toast.files', { n: info.count }) : '');
+        text.appendChild(title);
+        text.appendChild(name);
+        text.appendChild(meta);
+        toast.appendChild(text);
+        var bar = document.createElement('div');
+        bar.className = 'xloader-toast-bar';
+        toast.appendChild(bar);
+        toastHost().appendChild(toast);
+        var visibleMs = 3600;
+        if (!still) {
+            fxAnimate(bar, [{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: visibleMs, easing: 'linear', fill: 'forwards' });
+        }
+        setTimeout(function () {
+            if (still || typeof toast.animate !== 'function') { toast.remove(); return; }
+            var h = toast.offsetHeight;
+            var out = toast.animate([
+                { transform: 'translateX(0)', opacity: 1, height: h + 'px', marginTop: '0px' },
+                { transform: 'translateX(calc(100% + 32px))', opacity: 0, height: h + 'px', marginTop: '0px', offset: 0.6 },
+                { transform: 'translateX(calc(100% + 32px))', opacity: 0, height: '0px', marginTop: '-8px' }
+            ], { duration: 520, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+            out.onfinish = function () { toast.remove(); };
+        }, visibleMs + (still ? 0 : 900));
+        return { toast: toast, file: file };
+    }
+
+    function landToast(parts) {
+        parts.toast.classList.add('is-landed');
+        if (typeof parts.file.animate === 'function') {
+            parts.file.animate([
+                { transform: 'scale(1.18)' }, { transform: 'scale(.94)', offset: 0.55 }, { transform: 'scale(1)' }
+            ], { duration: 420, easing: 'ease-out' });
+        }
+    }
+
+    function flyFile(from, info, thumb, parts) {
+        var target = parts.file.getBoundingClientRect();
+        var card = makeFileVisual('xloader-flycard', info, thumb);
+        document.body.appendChild(card);
+        var w = 40, h = 50;
+        var x0 = from.x, y0 = from.y;
+        var x2 = target.left + target.width / 2, y2 = target.top + target.height / 2;
+        var cxp = x0 + (x2 - x0) * 0.35, cyp = Math.max(24, Math.min(y0, y2) - 160);
+        var endScale = target.width / w;
+        var frames = [];
+        for (var i = 0; i <= 16; i++) {
+            var k = i / 16;
+            var x = (1 - k) * (1 - k) * x0 + 2 * (1 - k) * k * cxp + k * k * x2;
+            var y = (1 - k) * (1 - k) * y0 + 2 * (1 - k) * k * cyp + k * k * y2;
+            var s = k < 0.12 ? 0.25 + (1.15 - 0.25) * (k / 0.12) : (k < 0.22 ? 1.15 - 0.15 * ((k - 0.12) / 0.1) : 1 + (endScale - 1) * ((k - 0.22) / 0.78));
+            var r = Math.sin(k * Math.PI) * -16;
+            frames.push({ transform: 'translate(' + (x - w / 2) + 'px, ' + (y - h / 2) + 'px) scale(' + s.toFixed(3) + ') rotate(' + r.toFixed(1) + 'deg)', offset: k });
+        }
+        var duration = 950;
+        var anim = card.animate(frames, { duration: duration, easing: 'cubic-bezier(.45, .05, .25, 1)', fill: 'forwards' });
+        var trail = setInterval(function () {
+            var r = card.getBoundingClientRect();
+            if (!r.width) return;
+            var d = document.createElement('div');
+            d.className = 'xloader-trail';
+            d.style.left = (r.left + r.width / 2) + 'px';
+            d.style.top = (r.top + r.height / 2) + 'px';
+            d.style.background = CONFETTI[Math.floor(Math.random() * 3)];
+            document.body.appendChild(d);
+            fxAnimate(d, [
+                { transform: 'translate(-50%, -50%) scale(1)', opacity: 0.85 },
+                { transform: 'translate(-50%, -50%) translate(' + ((Math.random() - 0.5) * 16) + 'px, ' + (6 + Math.random() * 10) + 'px) scale(.2)', opacity: 0 }
+            ], { duration: 520, easing: 'ease-out' });
+        }, 40);
+        anim.onfinish = function () {
+            clearInterval(trail);
+            card.remove();
+            landToast(parts);
+        };
+    }
+
+    /** Erfolg feiern: Konfetti, Schockwelle, Dateiflug, Info-Karte. */
+    function celebrateDownload(btn, info, thumb) {
+        if (!info || typeof document === 'undefined' || !document.body) return;
+        thumb = safeThumbUrl(thumb);
+        var still = prefersReducedMotion() || typeof document.body.animate !== 'function';
+        var parts = showSavedToast(info, thumb, still);
+        var r = btn && btn.isConnected !== false && btn.getBoundingClientRect ? btn.getBoundingClientRect() : null;
+        var onScreen = r && r.width && r.bottom > 0 && r.top < window.innerHeight;
+        if (still || !onScreen) { landToast(parts); return; }
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        burstConfetti(cx, cy);
+        shockwave(cx, cy, Math.max(28, Math.min(r.width, r.height)));
+        parts.toast.animate([
+            { transform: 'translateX(calc(100% + 32px))', opacity: 0 },
+            { transform: 'translateX(-8px)', opacity: 1, offset: 0.7 },
+            { transform: 'translateX(0)', opacity: 1 }
+        ], { duration: 520, easing: 'cubic-bezier(.2, .8, .3, 1)' });
+        setTimeout(function () { flyFile({ x: cx, y: cy }, info, thumb, parts); }, 160);
+    }
+
+    /** Prozentzahl zählt weich hoch statt zu springen. */
+    function setBadgeValue(badge, value) {
+        if (typeof value !== 'number') {
+            badge._xlVal = undefined;
+            badge.textContent = value || '…';
+            return;
+        }
+        var from = badge._xlVal;
+        badge._xlVal = value;
+        if (typeof from !== 'number' || from >= value || prefersReducedMotion() ||
+            typeof requestAnimationFrame !== 'function') {
+            badge.textContent = value + '%';
+            return;
+        }
+        if (badge._xlRaf) cancelAnimationFrame(badge._xlRaf);
+        var start = Date.now(), dur = 320;
+        var step = function () {
+            var k = Math.min(1, (Date.now() - start) / dur);
+            badge.textContent = Math.round(from + (value - from) * (1 - Math.pow(1 - k, 3))) + '%';
+            if (k < 1) badge._xlRaf = requestAnimationFrame(step);
+            else badge._xlRaf = 0;
+        };
+        step();
+    }
+
     function showProgress(btn, value) {
         setRing(btn, value);
         var wrap = getWrap(btn) || btn;
@@ -3070,7 +3405,7 @@
             badge.className = 'xloader-progress';
             wrap.appendChild(badge);
         }
-        badge.textContent = (typeof value === 'number') ? value + '%' : (value || '…');
+        setBadgeValue(badge, value);
         badge.style.display = 'block';
     }
 
@@ -3517,6 +3852,7 @@
         var selectedFilename = null;
         var retryItems = null;
         var savedCount = 0;
+        var savedInfo = null;
         var usedFastItems = false;
 
         try {
@@ -3679,6 +4015,7 @@
                         filename = sink.name;
                         ensureNotCancelled(task.signal);
                         savedCount++;
+                        savedInfo = { name: sink.name, size: sink.size, ext: renameExtOf(sink.name), count: 1 };
                         log.info('Gespeichert: ' + filename);
                     } catch (err) {
                         if (isCancellation(err, task.signal)) return;
@@ -3699,11 +4036,14 @@
                 // Hintergrund vorgeladen werden kann (Cache füllen).
                 if (bundle && bundle.length === 1) {
                     saveBlob(new Blob(bundle[0].parts, { type: mimeForName(bundle[0].name) }), bundle[0].name);
+                    savedInfo = { name: bundle[0].name, size: bundle[0].size, ext: renameExtOf(bundle[0].name), count: 1 };
                 } else if (bundle && bundle.length) {
                     var zipName = sanitizeFilenamePart(formatFilename(getFilenameTemplate(), {
                         handle: handle, id: tweetId, index: 'all', ext: 'zip'
                     }));
-                    saveBlob(buildZip(bundle), zipName);
+                    var zipBlob = buildZip(bundle);
+                    saveBlob(zipBlob, zipName);
+                    savedInfo = { name: zipName, size: zipBlob.size, ext: 'zip', count: bundle.length };
                     log.info('ZIP gespeichert: ' + zipName + ' (' + bundle.length + ' Dateien)');
                 }
                 if (retryItems && retryItems.length) setCachedItems(tweetId, retryItems);
@@ -3734,6 +4074,8 @@
             for (var d = 0; d < doneButtons.length; d++) {
                 if (doneButtons[d].isConnected !== false) flashSuccess(doneButtons[d]);
             }
+            try { celebrateDownload(task.btn || btn, savedInfo, tweetThumb(tweet, mediaId)); }
+            catch (e) { log.warn('Animation fehlgeschlagen: ' + (e && e.message)); }
         }
     }
 
@@ -4146,7 +4488,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.48 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.49 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

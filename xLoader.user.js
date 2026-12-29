@@ -2689,7 +2689,90 @@
      * einen 5-min-Stillstands-Watchdog. createWritable/abort schützt vorhandene
      * Dateiinhalte bei Übertragungsfehlern; erst close übernimmt das Ergebnis.
      */
+    /**
+     * Firefox-Tampermonkey liefert bei responseType:'stream' keinen nutzbaren
+     * ReadableStream ("keinen Download-Stream" / Permission denied auf
+     * autoAllocateChunkSize). Ersatz: Datei per ArrayBuffer-Abruf laden und
+     * mit denselben Prüfungen (Status, Typ, Größe, Signatur) speichern.
+     */
+    function downloadSelectedFileBuffer(url, file, onProgress, signal) {
+        ensureNotCancelled(signal);
+        return new Promise(function (resolve, reject) {
+            var settled = false;
+            var handle = null;
+            var cleanupAbort = function () {};
+            function settle(err, value) {
+                if (settled) return;
+                settled = true;
+                cleanupAbort();
+                if (err) reject(err); else resolve(value);
+            }
+            function abortRequest() {
+                try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (e) {}
+                settle(downloadAbortError());
+            }
+            cleanupAbort = onDownloadAbort(signal, abortRequest);
+            if (signal && signal.aborted) { abortRequest(); return; }
+            try {
+                handle = GM_xmlhttpRequest({
+                    method: 'GET', url: url, responseType: 'arraybuffer',
+                    onprogress: function (r) {
+                        if (signal && signal.aborted) { abortRequest(); return; }
+                        if (typeof onProgress !== 'function') return;
+                        var done = Number(r && (r.loaded != null ? r.loaded : r.position)) || 0;
+                        var total = Number(r && r.total) || 0;
+                        if (done > 0) onProgress({ done: done, total: total });
+                    },
+                    onload: function (r) {
+                        if (signal && signal.aborted) { abortRequest(); return; }
+                        try {
+                            assertFullHttpResponse(r.status, r.responseHeaders, 'Download');
+                            assertMediaContentType(r.responseHeaders, url);
+                            var raw = r.response;
+                            if (!raw || !raw.byteLength) throw new Error('Download: leere Antwort');
+                            var bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+                            var declared = mediaTotalFromHeaders(r.responseHeaders);
+                            if (declared > 0 && bytes.byteLength !== declared) throw new Error('Download unvollständig');
+                            assertMediaPrefix(bytes.subarray(0, Math.min(64, bytes.byteLength)), url);
+                            settle(null, bytes);
+                        } catch (e) { settle(e); }
+                    },
+                    onerror: function () { settle(new Error('Download: Netzwerkfehler')); },
+                    ontimeout: function () { settle(new Error('Download: Timeout')); },
+                    onabort: function () { settle(signal && signal.aborted ? downloadAbortError() : new Error('Download abgebrochen')); }
+                });
+                if (signal && signal.aborted) abortRequest();
+            } catch (e) { settle(new Error('Download: GM-Aufruf gescheitert')); }
+        }).then(async function (bytes) {
+            ensureNotCancelled(signal);
+            var writable = await file.createWritable();
+            try {
+                await writable.write(bytes);
+                ensureNotCancelled(signal);
+                await writable.close();
+                writable = null;
+            } catch (e) {
+                if (writable) { try { await writable.abort(); } catch (e2) {} }
+                throw e;
+            }
+            if (typeof onProgress === 'function') onProgress({ done: bytes.byteLength, total: bytes.byteLength });
+            return bytes;
+        });
+    }
+
     async function downloadSelectedFile(url, file, onProgress, signal) {
+        try {
+            return await downloadSelectedFileStream(url, file, onProgress, signal);
+        } catch (err) {
+            if (isCancellation(err, signal)) throw err;
+            var message = String((err && err.message) || err);
+            if (!/keinen Download-Stream|Permission denied|autoAllocateChunkSize/.test(message)) throw err;
+            log.warn('Stream-Download nicht verfügbar (' + message + ') — ArrayBuffer-Fallback.');
+            return await downloadSelectedFileBuffer(url, file, onProgress, signal);
+        }
+    }
+
+    async function downloadSelectedFileStream(url, file, onProgress, signal) {
         if (!isMediaUrl(url) || hlsUrl(url)) throw new Error('Download: unzulässige direkte Medienadresse');
         ensureNotCancelled(signal);
         var cleanupAbort = function () {};

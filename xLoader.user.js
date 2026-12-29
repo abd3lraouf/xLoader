@@ -1084,30 +1084,34 @@
         var boxes = mp4Boxes(bytes);
         var moofs = boxes.filter(function (b) { return b.type === 'moof'; });
         var mdats = boxes.filter(function (b) { return b.type === 'mdat'; });
-        if (moofs.length !== 1 || !mdats.length || !mdats.some(function (b) { return b.end - b.start > b.head; }))
+        // X bündelt mehrere moof/mdat-Fragmente in einem HLS-Segment
+        // (z. B. 2 Fragmente à 3 s). Jedes moof wird einzeln geprüft.
+        if (!moofs.length || !mdats.length || !mdats.some(function (b) { return b.end - b.start > b.head; }))
             throw new Error('HLS: unvollständiges MP4-Medienfragment');
         var mediaBytes = mdats.reduce(function (sum, b) { return sum + b.end - b.start - b.head; }, 0);
-        var trafs = mp4Children(bytes, moofs[0]).filter(function (b) { return b.type === 'traf'; });
-        if (!trafs.length) throw new Error('HLS: Fragment ohne Track');
         var sampleCount = 0, decodeTimes = [];
-        trafs.forEach(function (traf) {
-            var parts = mp4Children(bytes, traf);
-            var tfhd = parts.find(function (b) { return b.type === 'tfhd'; });
-            var tfdt = parts.find(function (b) { return b.type === 'tfdt'; });
-            var truns = parts.filter(function (b) { return b.type === 'trun'; });
-            if (!tfhd || !tfdt || !truns.length) throw new Error('HLS: Fragment ohne tfhd/tfdt/trun');
-            var id = mp4GetId(bytes, tfhd, 12);
-            if (allowedIds.indexOf(id) === -1) throw new Error('HLS: unbekannte Fragment-Track-ID');
-            var tfdtView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-            var version = bytes[tfdt.start + 8];
-            var time = version === 1 ? tfdtView.getUint32(tfdt.start + 12) * 4294967296 +
-                tfdtView.getUint32(tfdt.start + 16) : tfdtView.getUint32(tfdt.start + 12);
-            if (!Number.isSafeInteger(time) || time < 0) throw new Error('HLS: ungültige Fragmentzeit');
-            decodeTimes.push(time);
-            truns.forEach(function (trun) {
-                var count = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(trun.start + 12);
-                if (!count) throw new Error('HLS: Fragment ohne Samples');
-                sampleCount += count;
+        var tfdtView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        moofs.forEach(function (moof) {
+            var trafs = mp4Children(bytes, moof).filter(function (b) { return b.type === 'traf'; });
+            if (!trafs.length) throw new Error('HLS: Fragment ohne Track');
+            trafs.forEach(function (traf) {
+                var parts = mp4Children(bytes, traf);
+                var tfhd = parts.find(function (b) { return b.type === 'tfhd'; });
+                var tfdt = parts.find(function (b) { return b.type === 'tfdt'; });
+                var truns = parts.filter(function (b) { return b.type === 'trun'; });
+                if (!tfhd || !tfdt || !truns.length) throw new Error('HLS: Fragment ohne tfhd/tfdt/trun');
+                var id = mp4GetId(bytes, tfhd, 12);
+                if (allowedIds.indexOf(id) === -1) throw new Error('HLS: unbekannte Fragment-Track-ID');
+                var version = bytes[tfdt.start + 8];
+                var time = version === 1 ? tfdtView.getUint32(tfdt.start + 12) * 4294967296 +
+                    tfdtView.getUint32(tfdt.start + 16) : tfdtView.getUint32(tfdt.start + 12);
+                if (!Number.isSafeInteger(time) || time < 0) throw new Error('HLS: ungültige Fragmentzeit');
+                decodeTimes.push(time);
+                truns.forEach(function (trun) {
+                    var count = tfdtView.getUint32(trun.start + 12);
+                    if (!count) throw new Error('HLS: Fragment ohne Samples');
+                    sampleCount += count;
+                });
             });
         });
         if (!sampleCount) throw new Error('HLS: Fragment ohne Samples');

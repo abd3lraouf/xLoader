@@ -1593,6 +1593,9 @@
             } else if (el.tagName === 'VIDEO') {
                 var videoUrls = collectVideoUrls(el);
                 for (var v = 0; v < videoUrls.length; v++) add(videoUrls[v]);
+                // Video-Player hängen oft nur eine blob:-Quelle ins DOM; die
+                // echte Medien-ID steckt dann im poster (amplify_video_thumb).
+                add(el.getAttribute('poster'));
             } else if (el.tagName === 'SOURCE') {
                 add(el.getAttribute('src') || el.src);
             }
@@ -3577,6 +3580,10 @@
             var src = (imgs[i].getAttribute('src') || '') + ' ' + (imgs[i].getAttribute('srcset') || '');
             if (src.indexOf('_thumb/' + mediaId) !== -1) return imgs[i];
         }
+        var vids = tweet.querySelectorAll('video[poster]');
+        for (var v = 0; v < vids.length; v++) {
+            if (mediaIdOf(vids[v].getAttribute('poster') || '') === mediaId) return vids[v];
+        }
         return null;
     }
 
@@ -3588,19 +3595,32 @@
      * verwarf jedes clearResourceTimings() die bereits geladenen Einträge der
      * vorherigen Poster. Die Wiedergabe wird in jedem Fall wieder gestoppt.
      */
+    // Akzeptiert progressive MP4-URLs und HLS-Playlists, die der Player für
+    // Videos mit blob:-Quelle lädt. Reine Audio-Playlists (/mp4a/) werden
+    // übersprungen.
+    function resolvableVideoEntryUrl(url) {
+        if (isProgressiveVideoUrl(url)) return url;
+        if (!hlsUrl(url)) return null;
+        try {
+            if (/\/mp4a\//i.test(new URL(url).pathname)) return null;
+            return url;
+        } catch (e) { return null; }
+    }
     async function resolvePosterVideoUrls(tweet, mediaIds, signal) {
         var targets = [];
         for (var i = 0; i < mediaIds.length; i++) {
             var mediaId = mediaIds[i];
             var posterEl = findPosterElementByMediaId(tweet, mediaId);
             if (!posterEl || !posterEl.isConnected) continue;
-            var src = (posterEl.getAttribute('src') || '') + ' ' + (posterEl.getAttribute('srcset') || '');
+            var isVideoPoster = posterEl.tagName === 'VIDEO';
+            var src = isVideoPoster ? (posterEl.getAttribute('poster') || '') :
+                (posterEl.getAttribute('src') || '') + ' ' + (posterEl.getAttribute('srcset') || '');
             // Nur für amplify/ext_tw-Poster — tweet_video_thumb (GIFs) sind schon
             // in echte MP4-URLs umgebaut (normalizeMediaUrl).
             if (src.indexOf('tweet_video_thumb') !== -1) continue;
             var player = posterEl.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"], div[role="button"]') || posterEl.parentElement;
             if (!player) continue;
-            var video = player.querySelector('video');
+            var video = player.querySelector('video') || (isVideoPoster ? posterEl : null);
             var directUrls = video ? collectVideoUrls(video) : [];
             var directUrl = null;
             for (var du = 0; du < directUrls.length; du++) {
@@ -3618,8 +3638,8 @@
             ensureNotCancelled(signal);
             var initialEntries = performance.getEntriesByType('resource');
             for (var ie = initialEntries.length - 1; ie >= 0; ie--) {
-                var initialUrl = initialEntries[ie].name;
-                if (!isProgressiveVideoUrl(initialUrl)) continue;
+                var initialUrl = resolvableVideoEntryUrl(initialEntries[ie].name);
+                if (!initialUrl) continue;
                 var initialId = mediaIdOf(initialUrl);
                 for (var it = 0; it < targets.length; it++) {
                     if (!targets[it].url && initialId === targets[it].id) targets[it].url = initialUrl;
@@ -3640,8 +3660,8 @@
                 ensureNotCancelled(signal);
                 var entries = performance.getEntriesByType('resource');
                 for (var e = 0; e < entries.length; e++) {
-                    var u = entries[e].name;
-                    if (!isProgressiveVideoUrl(u)) continue;
+                    var u = resolvableVideoEntryUrl(entries[e].name);
+                    if (!u) continue;
                     for (var t = 0; t < targets.length; t++) {
                         if (!targets[t].url && mediaIdOf(u) === targets[t].id) {
                             targets[t].url = u;

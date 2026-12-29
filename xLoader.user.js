@@ -3637,6 +3637,26 @@
                 wasPlaying: !!(video && !video.paused), startedByResolver: false, url: directUrl });
         }
         if (!targets.length) return {};
+        // Startet die Wiedergabe stumm, damit der Player die HLS-Playlist lädt
+        // (und damit im Performance-Buffer auftaucht). Ohne Video-Element
+        // bleibt der Klick auf den Player-Container als Auslöser.
+        function kickPlayback(target) {
+            if (target.wasPlaying || target.startedByResolver) return;
+            target.startedByResolver = true;
+            var vid = target.video && target.video.isConnected ? target.video : null;
+            if (!vid && target.player && typeof target.player.querySelector === 'function') vid = target.player.querySelector('video');
+            if (vid) {
+                try { vid.muted = true; } catch (e) {}
+                try {
+                    var pr = vid.play();
+                    if (pr && typeof pr.catch === 'function') pr.catch(function () {
+                        try { target.player.click(); } catch (e) {}
+                    });
+                } catch (e2) { try { target.player.click(); } catch (e3) {} }
+            } else {
+                try { target.player.click(); } catch (e4) {}
+            }
+        }
 
         try {
             ensureNotCancelled(signal);
@@ -3649,16 +3669,16 @@
                     if (!targets[it].url && initialId === targets[it].id) targets[it].url = initialUrl;
                 }
             }
+            log.info('Video-Auflösung: ' + targets.length + ' Ziel(e), ' +
+                targets.filter(function (t) { return !!t.url; }).length + ' Treffer im Performance-Buffer.');
             for (var c = 0; c < targets.length; c++) {
-                // Ein laufender Player lädt bereits selbst. Ein Klick würde ihn
-                // pausieren und kann genau die gesuchte Netzwerkquelle verlieren.
-                if (!targets[c].url && !targets[c].wasPlaying) {
-                    targets[c].player.click();
-                    targets[c].startedByResolver = true;
-                }
+                // Ein laufender Player lädt bereits selbst. Sonst Wiedergabe
+                // stumm starten (lädt die HLS-Playlist) bzw. Player klicken.
+                if (!targets[c].url) kickPlayback(targets[c]);
             }
 
-            var deadline = Date.now() + 5000;
+            var startedAt = Date.now();
+            var deadline = startedAt + 8000;
             var open = targets.filter(function (target) { return !target.url; }).length;
             while (open > 0 && Date.now() < deadline) {
                 ensureNotCancelled(signal);
@@ -3677,6 +3697,9 @@
                     await abortableDelay(300, signal);
                 }
             }
+            if (open > 0) log.warn('Video-Auflösung: ' + open + ' von ' + targets.length + ' Ziel(en) nach ' +
+                ((Date.now() - startedAt) / 1000).toFixed(1) + ' s nicht aufgelöst.');
+            else log.info('Video-Auflösung: Playlist gefunden.');
         } catch (e) { /* Stille ignorieren — Poster bleibt dann Bild-Notnagel */ } finally {
             // Nur vom Resolver gestartete Wiedergaben wieder anhalten. Bereits
             // laufende Nutzervideos dürfen unverändert weiterlaufen.
@@ -3766,6 +3789,9 @@
             if (!duplicateRendered) result.push(rendered[r]);
         }
         var domUrls = extractDomMedia(tweet);
+        log.info('DOM-Medien (' + domUrls.length + '): ' + domUrls.slice(0, 8).map(function (u) {
+            return String(u).slice(0, 150);
+        }).join(' | '));
         var pending = [];
         var resolveIds = [];
 

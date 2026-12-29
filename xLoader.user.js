@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.51
+// @version      1.0.52
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, one-click cancel and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbrechen per Klick und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, отмена одним кликом и настройка имён файлов.
@@ -28,6 +28,18 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.52 (Dez-2026-Fixes: DOM/HLS, Firefox)
+ *  - Medienauflösung: <video poster> (blob:/MSE-Player) und HLS-Playlists aus
+ *    den Performance-Einträgen; reine Audio-Playlists (/mp4a/) werden
+ *    übersprungen. Poster-Resolver unterstützt video[poster]-Elemente.
+ *  - HLS: Segmente mit mehreren moof/mdat-Fragmenten werden akzeptiert
+ *    (jedes moof wird einzeln validiert).
+ *  - Video-Auflösung startet die Wiedergabe stumm (play()), wenn die
+ *    Playlist noch nicht im Performance-Buffer liegt (8 s Fenster), und
+ *    loggt DOM-Medien / Video-Auflösung für die Diagnose.
+ *  - Firefox/Tampermonkey: kein nutzbarer GM-Stream -> ArrayBuffer-Fallback
+ *    mit denselben Prüfungen (Status, Typ, Größe, Signatur).
+ *
  * xLoader v1.0.51 (xDeck-Spalten)
  *  - Läuft jetzt auch in den Spalten des Dashboards xDeck (x.com/i/xdeck):
  *    Download-Buttons, Fortschritt und Feier in jeder Spalte. In allen
@@ -4673,7 +4685,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.51 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.52 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.52
+// @version      1.0.53
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, one-click cancel and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbrechen per Klick und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, отмена одним кликом и настройка имён файлов.
@@ -28,6 +28,14 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.53 (Dez-2026-Fix: Video-Poster unter /media/)
+ *  - Video-Poster können seit dem X-Web-Umbau unter pbs.twimg.com/media/<hash>
+ *    liegen (ohne Medien-ID im Pfad). Sie werden über das <video poster>-Element
+ *    erkannt; die Medien-ID wird über die Video-Auflösung und die HLS-Einträge
+ *    im Performance-Buffer gefunden. Dabei wird die Master-Playlist (Video+Audio)
+ *    gegenüber Varianten-Playlists bevorzugt.
+ *  - Nicht auflösbare Video-Poster werden nicht mehr fälschlich als JPG gespeichert.
+ *
  * xLoader v1.0.52 (Dez-2026-Fixes: DOM/HLS, Firefox)
  *  - Medienauflösung: <video poster> (blob:/MSE-Player) und HLS-Playlists aus
  *    den Performance-Einträgen; reine Audio-Playlists (/mp4a/) werden
@@ -3687,6 +3695,58 @@
     }
 
     /**
+     * Seit Dez. 2026 nutzt X für Video-Standbilder auch pbs.twimg.com/media/
+     * <hash>?format=jpg (bisher amplify_video_thumb/<id>/img/...). Diese URL
+     * sieht wie ein Foto aus; erst das <video poster="..."> verrät, dass es
+     * das Poster eines Videos ist.
+     */
+    function videoPosterBase(url) {
+        return url ? normBase(url) : '';
+    }
+
+    function findOwnVideoByPosterBase(tweet, posterBase) {
+        if (!posterBase) return null;
+        var vids = tweet.querySelectorAll('video[poster]');
+        for (var i = 0; i < vids.length; i++) {
+            if (vids[i].closest(CONFIG.tweetSelector) !== tweet) continue;
+            if (videoPosterBase(vids[i].getAttribute('poster')) === posterBase) return vids[i];
+        }
+        return null;
+    }
+
+    /** true, wenn die URL das Standbild eines eigenen <video> dieses Posts ist. */
+    function isTweetVideoPosterUrl(tweet, url) {
+        if (isVideoPosterUrl(url)) return true;
+        if (!tweet || !downloadableImageUrl(url)) return false;
+        return !!findOwnVideoByPosterBase(tweet, videoPosterBase(url));
+    }
+
+    function isMasterHlsUrl(url) {
+        try {
+            // Master: /amplify_video/<id>/pl/<token>.m3u8
+            // Variante: /amplify_video/<id>/pl/avc1/<WxH>/<token>.m3u8
+            return /^\/[^/]+\/[^/]+\/pl\/[^/]+\.m3u8$/i.test(new URL(url).pathname);
+        } catch (e) { return false; }
+    }
+
+    /**
+     * Bevorzugt die Master-Playlist (enthält Video- und Audio-Spur) vor einer
+     * Varianten-Playlist derselben Medien-ID.
+     */
+    function bestVideoUrlForMediaId(mediaId, entries) {
+        if (!mediaId || typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+        if (!entries) entries = performance.getEntriesByType('resource');
+        var fallback = null;
+        for (var i = entries.length - 1; i >= 0; i--) {
+            var url = resolvableVideoEntryUrl(entries[i].name);
+            if (!url || mediaIdOf(url) !== mediaId) continue;
+            if (isMasterHlsUrl(url)) return url;
+            if (!fallback) fallback = url;
+        }
+        return fallback;
+    }
+
+    /**
      * Löst die echten Video-MP4s mehrerer Poster gemeinsam: alle Poster einmal
      * antippen (X.com startet die Wiedergabe), dann den Performance-Buffer bis
      * zu 5 s lang auswerten. Früher wurde pro Poster sequenziell bis zu 5 s
@@ -3756,13 +3816,8 @@
         try {
             ensureNotCancelled(signal);
             var initialEntries = performance.getEntriesByType('resource');
-            for (var ie = initialEntries.length - 1; ie >= 0; ie--) {
-                var initialUrl = resolvableVideoEntryUrl(initialEntries[ie].name);
-                if (!initialUrl) continue;
-                var initialId = mediaIdOf(initialUrl);
-                for (var it = 0; it < targets.length; it++) {
-                    if (!targets[it].url && initialId === targets[it].id) targets[it].url = initialUrl;
-                }
+            for (var it = 0; it < targets.length; it++) {
+                if (!targets[it].url) targets[it].url = bestVideoUrlForMediaId(targets[it].id, initialEntries);
             }
             log.info('Video-Auflösung: ' + targets.length + ' Ziel(e), ' +
                 targets.filter(function (t) { return !!t.url; }).length + ' Treffer im Performance-Buffer.');
@@ -3778,14 +3833,12 @@
             while (open > 0 && Date.now() < deadline) {
                 ensureNotCancelled(signal);
                 var entries = performance.getEntriesByType('resource');
-                for (var e = 0; e < entries.length; e++) {
-                    var u = resolvableVideoEntryUrl(entries[e].name);
-                    if (!u) continue;
-                    for (var t = 0; t < targets.length; t++) {
-                        if (!targets[t].url && mediaIdOf(u) === targets[t].id) {
-                            targets[t].url = u;
-                            open--;
-                        }
+                for (var t = 0; t < targets.length; t++) {
+                    if (targets[t].url) continue;
+                    var foundUrl = bestVideoUrlForMediaId(targets[t].id, entries);
+                    if (foundUrl) {
+                        targets[t].url = foundUrl;
+                        open--;
                     }
                 }
                 if (open > 0) {
@@ -3854,15 +3907,154 @@
             var unique = Array.from(new Set(pscpUrls));
             return unique.length === 1 ? [{ url: unique[0], ext: 'ts', hls: true, broadcast: true }] : [];
         }
-        var found = [], entries = performance.getEntriesByType('resource');
+        var found = [], entries = performance.getEntriesByType('resource'), seenIds = {};
         for (var k = entries.length - 1; k >= 0; k--) {
             var url = entries[k].name, mediaId = mediaIdOf(url);
-            if (hlsUrl(url) && mediaId && ids.has(mediaId)) {
-                found.push({ url: url, ext: 'mp4', hls: true });
-                ids.delete(mediaId);
+            if (hlsUrl(url) && mediaId && ids.has(mediaId) && !seenIds[mediaId]) {
+                seenIds[mediaId] = true;
+                found.push({ url: bestVideoUrlForMediaId(mediaId, entries) || url, ext: 'mp4', hls: true });
             }
         }
         return found;
+    }
+
+    /**
+     * Löst Video-Player auf, deren Poster unter /media/ liegt und damit keine
+     * Medien-ID enthält (neues X-Web, Dez. 2026). Der Player lädt eine
+     * HLS-Playlist von video.twimg.com; deren Pfad enthält die Auflösung
+     * (…/avc1/<B>x<H>/…) und die Medien-ID. Über die Video-Maße des <video>
+     * wird die Medien-ID gefunden; bevorzugt wird die Master-Playlist
+     * (Video+Audio). Gibt eine Map posterBase -> Video-URL zurück.
+     */
+    async function resolveHiddenPosterVideoUrls(tweet, posterBases, signal) {
+        var targets = [];
+        for (var i = 0; i < posterBases.length; i++) {
+            var base = posterBases[i];
+            var video = findOwnVideoByPosterBase(tweet, base);
+            if (!video || !video.isConnected) continue;
+            var claimed = {};
+            var ownVideos = tweet.querySelectorAll('video[poster]');
+            for (var v = 0; v < ownVideos.length; v++) {
+                if (ownVideos[v].closest(CONFIG.tweetSelector) !== tweet || ownVideos[v] === video) continue;
+                var otherId = mediaIdOf(ownVideos[v].getAttribute('poster') || '');
+                if (otherId) claimed[otherId] = true;
+            }
+            var ownImgs = tweet.querySelectorAll('img[src*="amplify_video_thumb"], img[src*="ext_tw_video_thumb"]');
+            for (var im = 0; im < ownImgs.length; im++) {
+                if (ownImgs[im].closest(CONFIG.tweetSelector) !== tweet) continue;
+                var imgId = mediaIdOf(ownImgs[im].getAttribute('src') || '');
+                if (imgId) claimed[imgId] = true;
+            }
+            var player = video.closest('[aria-label="Video"], [data-testid="videoPlayer"], [data-testid="videoComponent"], [role="group"]') || video.parentElement;
+            targets.push({ base: base, video: video, player: player, claimed: claimed,
+                wasPlaying: !video.paused, startedByResolver: false, kickAt: 0, url: null });
+        }
+        if (!targets.length) return {};
+
+        function dimensionToken(video) {
+            var w = Number(video.videoWidth), h = Number(video.videoHeight);
+            return w > 0 && h > 0 ? '/' + w + 'x' + h + '/' : '';
+        }
+        function collectCandidates(target, freshOnly) {
+            var candidates = {};
+            if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return candidates;
+            var token = dimensionToken(target.video);
+            if (!token && (!freshOnly || !target.kickAt)) return candidates;
+            var entries = performance.getEntriesByType('resource');
+            for (var e = 0; e < entries.length; e++) {
+                var name = entries[e].name;
+                var url = resolvableVideoEntryUrl(name);
+                if (!url || !hlsUrl(url)) continue;
+                var id = mediaIdOf(url);
+                if (!id || target.claimed[id]) continue;
+                var started = Number(entries[e].startTime || 0);
+                if (freshOnly && started < target.kickAt - 150) continue;
+                if (token && name.indexOf(token) === -1) continue;
+                var list = candidates[id] || (candidates[id] = { id: id, latest: 0, master: false });
+                if (started > list.latest) list.latest = started;
+                if (isMasterHlsUrl(url)) list.master = true;
+            }
+            return candidates;
+        }
+        function bestCandidate(candidates) {
+            var ids = Object.keys(candidates);
+            if (!ids.length) return null;
+            var best = null;
+            for (var i = 0; i < ids.length; i++) {
+                var c = candidates[ids[i]];
+                if (!best || (c.master && !best.master) ||
+                    (c.master === best.master && c.latest > best.latest)) best = c;
+            }
+            return best.id;
+        }
+        function pickMediaId(target) {
+            var fresh = collectCandidates(target, true);
+            var freshId = bestCandidate(fresh);
+            if (freshId) return freshId;
+            // Schon vor dem Klick geladenes Video: über die Auflösung suchen.
+            return bestCandidate(collectCandidates(target, false));
+        }
+
+        function kick(target) {
+            if (target.wasPlaying || target.startedByResolver) return;
+            target.startedByResolver = true;
+            target.kickAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+            var vid = target.video && target.video.isConnected ? target.video : null;
+            if (vid) {
+                try { vid.muted = true; } catch (e) {}
+                try {
+                    var pr = vid.play();
+                    if (pr && typeof pr.catch === 'function') pr.catch(function () {
+                        try { target.player.click(); } catch (e) {}
+                    });
+                } catch (e2) { try { target.player.click(); } catch (e3) {} }
+            } else {
+                try { target.player.click(); } catch (e4) {}
+            }
+        }
+
+        try {
+            ensureNotCancelled(signal);
+            for (var c = 0; c < targets.length; c++) {
+                var initialId = pickMediaId(targets[c]);
+                if (initialId) targets[c].url = bestVideoUrlForMediaId(initialId) || null;
+            }
+            log.info('Video-Auflösung (Medien-Poster): ' + targets.length + ' Ziel(e), ' +
+                targets.filter(function (t) { return !!t.url; }).length + ' Treffer im Performance-Buffer.');
+            for (var k = 0; k < targets.length; k++) {
+                if (!targets[k].url) kick(targets[k]);
+            }
+            var deadline = Date.now() + 8000;
+            var open = targets.filter(function (t) { return !t.url; }).length;
+            while (open > 0 && Date.now() < deadline) {
+                ensureNotCancelled(signal);
+                for (var t = 0; t < targets.length; t++) {
+                    if (targets[t].url) continue;
+                    var foundId = pickMediaId(targets[t]);
+                    var foundUrl = foundId ? bestVideoUrlForMediaId(foundId) : null;
+                    if (foundUrl) {
+                        targets[t].url = foundUrl;
+                        open--;
+                    }
+                }
+                if (open > 0) await abortableDelay(300, signal);
+            }
+            if (open > 0) log.warn('Video-Auflösung (Medien-Poster): ' + open + ' von ' + targets.length + ' Ziel(en) nach 8.0 s nicht aufgelöst.');
+            else log.info('Video-Auflösung (Medien-Poster): Playlist gefunden.');
+        } catch (e) { /* Poster bleibt ohne Videoquelle – kein falsches JPG */ } finally {
+            for (var s = 0; s < targets.length; s++) {
+                var startedVideo = targets[s].video;
+                if (startedVideo && targets[s].startedByResolver) {
+                    try { startedVideo.muted = true; startedVideo.pause(); } catch (e5) {}
+                }
+            }
+        }
+
+        var resolved = {};
+        for (var r = 0; r < targets.length; r++) {
+            if (targets[r].url) resolved[targets[r].base] = targets[r].url;
+        }
+        return resolved;
     }
 
     async function mergeDomItems(tweet, items, signal) {
@@ -3889,6 +4081,7 @@
         }).join(' | '));
         var pending = [];
         var resolveIds = [];
+        var resolveBases = [];
 
         for (var d = 0; d < domUrls.length; d++) {
             var domUrl = domUrls[d];
@@ -3905,17 +4098,31 @@
             if (duplicate) continue;
             // GIFs liegen bereits als MP4 vor; nur echte Video-Poster auflösen.
             var needsResolve = !!domId && domUrl.indexOf('.mp4') === -1 && domUrl.indexOf('tweet_video/') === -1;
-            pending.push({ url: domUrl, id: needsResolve ? domId : null });
+            // Neues X-Web: Video-Poster unter /media/<hash>?format=jpg – ohne
+            // Medien-ID im Pfad, aber das <video poster="..."> verrät es.
+            var hiddenPoster = !domId && isTweetVideoPosterUrl(tweet, domUrl) && downloadableImageUrl(domUrl);
+            pending.push({ url: domUrl, id: needsResolve ? domId : null, posterBase: hiddenPoster ? domBase : null });
             if (needsResolve && resolveIds.indexOf(domId) === -1) resolveIds.push(domId);
+            if (hiddenPoster && resolveBases.indexOf(domBase) === -1) resolveBases.push(domBase);
         }
 
         var resolved = resolveIds.length ? await resolvePosterVideoUrls(tweet, resolveIds, signal) : {};
+        ensureNotCancelled(signal);
+        var resolvedPosters = resolveBases.length ? await resolveHiddenPosterVideoUrls(tweet, resolveBases, signal) : {};
         ensureNotCancelled(signal);
         for (var p = 0; p < pending.length; p++) {
             var item = pending[p];
             if (item.id && resolved[item.id]) {
                 result.push({ url: resolved[item.id], ext: 'mp4' });
-            } else if (!isVideoPosterUrl(item.url)) {
+            } else if (item.posterBase && resolvedPosters[item.posterBase]) {
+                var posterVideoUrl = resolvedPosters[item.posterBase];
+                var posterVideoId = mediaIdOf(posterVideoUrl);
+                var alreadyHaveVideo = result.some(function (existing) {
+                    return existing.url === posterVideoUrl ||
+                        (posterVideoId && mediaIdOf(existing.url) === posterVideoId);
+                });
+                if (!alreadyHaveVideo) result.push({ url: posterVideoUrl, ext: 'mp4' });
+            } else if (!item.posterBase && !isVideoPosterUrl(item.url)) {
                 // Ein Video-Poster ist kein Bildmedium des Tweets. Wenn seine
                 // Videoquelle nicht auflösbar ist, muss der Download scheitern,
                 // statt irreführend ein JPG als Erfolg zu speichern.
@@ -4685,7 +4892,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.52 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.53 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

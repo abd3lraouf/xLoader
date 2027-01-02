@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         xLoader
 // @namespace    https://github.com/abd3lraouf/xLoader
-// @version      1.0.51
+// @version      1.0.53
 // @description  Downloads images, videos, GIFs and supported HLS recordings from X.com/Twitter. Saves straight to the Downloads folder with no save dialog, reliable media resolution in timelines and individual posts, progress, one-click cancel and filename options.
 // @description:de Lädt Bilder, Videos, GIFs und unterstützte HLS-Aufzeichnungen von X.com/Twitter herunter. Speichert ohne Dialog direkt im Download-Ordner, zuverlässige Medienauflösung in Timeline und Einzelansicht, Fortschritt, Abbrechen per Klick und Dateinamenoptionen.
 // @description:ru Загружает изображения, видео, GIF и поддерживаемые записи HLS с X.com/Twitter. Сохраняет сразу в папку загрузок без диалога, надёжное определение медиа в ленте и отдельном посте, прогресс, отмена одним кликом и настройка имён файлов.
@@ -28,6 +28,26 @@
 // ==/UserScript==
 
 /*
+ * xLoader v1.0.53 (Dez-2026-Fix: Video-Poster unter /media/)
+ *  - Video-Poster können seit dem X-Web-Umbau unter pbs.twimg.com/media/<hash>
+ *    liegen (ohne Medien-ID im Pfad). Sie werden über das <video poster>-Element
+ *    erkannt; die Medien-ID wird über die Video-Auflösung und die HLS-Einträge
+ *    im Performance-Buffer gefunden. Dabei wird die Master-Playlist (Video+Audio)
+ *    gegenüber Varianten-Playlists bevorzugt.
+ *  - Nicht auflösbare Video-Poster werden nicht mehr fälschlich als JPG gespeichert.
+ *
+ * xLoader v1.0.52 (Dez-2026-Fixes: DOM/HLS, Firefox)
+ *  - Medienauflösung: <video poster> (blob:/MSE-Player) und HLS-Playlists aus
+ *    den Performance-Einträgen; reine Audio-Playlists (/mp4a/) werden
+ *    übersprungen. Poster-Resolver unterstützt video[poster]-Elemente.
+ *  - HLS: Segmente mit mehreren moof/mdat-Fragmenten werden akzeptiert
+ *    (jedes moof wird einzeln validiert).
+ *  - Video-Auflösung startet die Wiedergabe stumm (play()), wenn die
+ *    Playlist noch nicht im Performance-Buffer liegt (8 s Fenster), und
+ *    loggt DOM-Medien / Video-Auflösung für die Diagnose.
+ *  - Firefox/Tampermonkey: kein nutzbarer GM-Stream -> ArrayBuffer-Fallback
+ *    mit denselben Prüfungen (Status, Typ, Größe, Signatur).
+ *
  * xLoader v1.0.51 (xDeck-Spalten)
  *  - Läuft jetzt auch in den Spalten des Dashboards xDeck (x.com/i/xdeck):
  *    Download-Buttons, Fortschritt und Feier in jeder Spalte. In allen
@@ -1084,30 +1104,34 @@
         var boxes = mp4Boxes(bytes);
         var moofs = boxes.filter(function (b) { return b.type === 'moof'; });
         var mdats = boxes.filter(function (b) { return b.type === 'mdat'; });
-        if (moofs.length !== 1 || !mdats.length || !mdats.some(function (b) { return b.end - b.start > b.head; }))
+        // X bündelt mehrere moof/mdat-Fragmente in einem HLS-Segment
+        // (z. B. 2 Fragmente à 3 s). Jedes moof wird einzeln geprüft.
+        if (!moofs.length || !mdats.length || !mdats.some(function (b) { return b.end - b.start > b.head; }))
             throw new Error('HLS: unvollständiges MP4-Medienfragment');
         var mediaBytes = mdats.reduce(function (sum, b) { return sum + b.end - b.start - b.head; }, 0);
-        var trafs = mp4Children(bytes, moofs[0]).filter(function (b) { return b.type === 'traf'; });
-        if (!trafs.length) throw new Error('HLS: Fragment ohne Track');
         var sampleCount = 0, decodeTimes = [];
-        trafs.forEach(function (traf) {
-            var parts = mp4Children(bytes, traf);
-            var tfhd = parts.find(function (b) { return b.type === 'tfhd'; });
-            var tfdt = parts.find(function (b) { return b.type === 'tfdt'; });
-            var truns = parts.filter(function (b) { return b.type === 'trun'; });
-            if (!tfhd || !tfdt || !truns.length) throw new Error('HLS: Fragment ohne tfhd/tfdt/trun');
-            var id = mp4GetId(bytes, tfhd, 12);
-            if (allowedIds.indexOf(id) === -1) throw new Error('HLS: unbekannte Fragment-Track-ID');
-            var tfdtView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-            var version = bytes[tfdt.start + 8];
-            var time = version === 1 ? tfdtView.getUint32(tfdt.start + 12) * 4294967296 +
-                tfdtView.getUint32(tfdt.start + 16) : tfdtView.getUint32(tfdt.start + 12);
-            if (!Number.isSafeInteger(time) || time < 0) throw new Error('HLS: ungültige Fragmentzeit');
-            decodeTimes.push(time);
-            truns.forEach(function (trun) {
-                var count = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(trun.start + 12);
-                if (!count) throw new Error('HLS: Fragment ohne Samples');
-                sampleCount += count;
+        var tfdtView = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        moofs.forEach(function (moof) {
+            var trafs = mp4Children(bytes, moof).filter(function (b) { return b.type === 'traf'; });
+            if (!trafs.length) throw new Error('HLS: Fragment ohne Track');
+            trafs.forEach(function (traf) {
+                var parts = mp4Children(bytes, traf);
+                var tfhd = parts.find(function (b) { return b.type === 'tfhd'; });
+                var tfdt = parts.find(function (b) { return b.type === 'tfdt'; });
+                var truns = parts.filter(function (b) { return b.type === 'trun'; });
+                if (!tfhd || !tfdt || !truns.length) throw new Error('HLS: Fragment ohne tfhd/tfdt/trun');
+                var id = mp4GetId(bytes, tfhd, 12);
+                if (allowedIds.indexOf(id) === -1) throw new Error('HLS: unbekannte Fragment-Track-ID');
+                var version = bytes[tfdt.start + 8];
+                var time = version === 1 ? tfdtView.getUint32(tfdt.start + 12) * 4294967296 +
+                    tfdtView.getUint32(tfdt.start + 16) : tfdtView.getUint32(tfdt.start + 12);
+                if (!Number.isSafeInteger(time) || time < 0) throw new Error('HLS: ungültige Fragmentzeit');
+                decodeTimes.push(time);
+                truns.forEach(function (trun) {
+                    var count = tfdtView.getUint32(trun.start + 12);
+                    if (!count) throw new Error('HLS: Fragment ohne Samples');
+                    sampleCount += count;
+                });
             });
         });
         if (!sampleCount) throw new Error('HLS: Fragment ohne Samples');
@@ -1593,6 +1617,9 @@
             } else if (el.tagName === 'VIDEO') {
                 var videoUrls = collectVideoUrls(el);
                 for (var v = 0; v < videoUrls.length; v++) add(videoUrls[v]);
+                // Video-Player hängen oft nur eine blob:-Quelle ins DOM; die
+                // echte Medien-ID steckt dann im poster (amplify_video_thumb).
+                add(el.getAttribute('poster'));
             } else if (el.tagName === 'SOURCE') {
                 add(el.getAttribute('src') || el.src);
             }
@@ -2682,7 +2709,90 @@
      * einen 5-min-Stillstands-Watchdog. createWritable/abort schützt vorhandene
      * Dateiinhalte bei Übertragungsfehlern; erst close übernimmt das Ergebnis.
      */
+    /**
+     * Firefox-Tampermonkey liefert bei responseType:'stream' keinen nutzbaren
+     * ReadableStream ("keinen Download-Stream" / Permission denied auf
+     * autoAllocateChunkSize). Ersatz: Datei per ArrayBuffer-Abruf laden und
+     * mit denselben Prüfungen (Status, Typ, Größe, Signatur) speichern.
+     */
+    function downloadSelectedFileBuffer(url, file, onProgress, signal) {
+        ensureNotCancelled(signal);
+        return new Promise(function (resolve, reject) {
+            var settled = false;
+            var handle = null;
+            var cleanupAbort = function () {};
+            function settle(err, value) {
+                if (settled) return;
+                settled = true;
+                cleanupAbort();
+                if (err) reject(err); else resolve(value);
+            }
+            function abortRequest() {
+                try { if (handle && typeof handle.abort === 'function') handle.abort(); } catch (e) {}
+                settle(downloadAbortError());
+            }
+            cleanupAbort = onDownloadAbort(signal, abortRequest);
+            if (signal && signal.aborted) { abortRequest(); return; }
+            try {
+                handle = GM_xmlhttpRequest({
+                    method: 'GET', url: url, responseType: 'arraybuffer',
+                    onprogress: function (r) {
+                        if (signal && signal.aborted) { abortRequest(); return; }
+                        if (typeof onProgress !== 'function') return;
+                        var done = Number(r && (r.loaded != null ? r.loaded : r.position)) || 0;
+                        var total = Number(r && r.total) || 0;
+                        if (done > 0) onProgress({ done: done, total: total });
+                    },
+                    onload: function (r) {
+                        if (signal && signal.aborted) { abortRequest(); return; }
+                        try {
+                            assertFullHttpResponse(r.status, r.responseHeaders, 'Download');
+                            assertMediaContentType(r.responseHeaders, url);
+                            var raw = r.response;
+                            if (!raw || !raw.byteLength) throw new Error('Download: leere Antwort');
+                            var bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+                            var declared = mediaTotalFromHeaders(r.responseHeaders);
+                            if (declared > 0 && bytes.byteLength !== declared) throw new Error('Download unvollständig');
+                            assertMediaPrefix(bytes.subarray(0, Math.min(64, bytes.byteLength)), url);
+                            settle(null, bytes);
+                        } catch (e) { settle(e); }
+                    },
+                    onerror: function () { settle(new Error('Download: Netzwerkfehler')); },
+                    ontimeout: function () { settle(new Error('Download: Timeout')); },
+                    onabort: function () { settle(signal && signal.aborted ? downloadAbortError() : new Error('Download abgebrochen')); }
+                });
+                if (signal && signal.aborted) abortRequest();
+            } catch (e) { settle(new Error('Download: GM-Aufruf gescheitert')); }
+        }).then(async function (bytes) {
+            ensureNotCancelled(signal);
+            var writable = await file.createWritable();
+            try {
+                await writable.write(bytes);
+                ensureNotCancelled(signal);
+                await writable.close();
+                writable = null;
+            } catch (e) {
+                if (writable) { try { await writable.abort(); } catch (e2) {} }
+                throw e;
+            }
+            if (typeof onProgress === 'function') onProgress({ done: bytes.byteLength, total: bytes.byteLength });
+            return bytes;
+        });
+    }
+
     async function downloadSelectedFile(url, file, onProgress, signal) {
+        try {
+            return await downloadSelectedFileStream(url, file, onProgress, signal);
+        } catch (err) {
+            if (isCancellation(err, signal)) throw err;
+            var message = String((err && err.message) || err);
+            if (!/keinen Download-Stream|Permission denied|autoAllocateChunkSize/.test(message)) throw err;
+            log.warn('Stream-Download nicht verfügbar (' + message + ') — ArrayBuffer-Fallback.');
+            return await downloadSelectedFileBuffer(url, file, onProgress, signal);
+        }
+    }
+
+    async function downloadSelectedFileStream(url, file, onProgress, signal) {
         if (!isMediaUrl(url) || hlsUrl(url)) throw new Error('Download: unzulässige direkte Medienadresse');
         ensureNotCancelled(signal);
         var cleanupAbort = function () {};
@@ -3577,7 +3687,63 @@
             var src = (imgs[i].getAttribute('src') || '') + ' ' + (imgs[i].getAttribute('srcset') || '');
             if (src.indexOf('_thumb/' + mediaId) !== -1) return imgs[i];
         }
+        var vids = tweet.querySelectorAll('video[poster]');
+        for (var v = 0; v < vids.length; v++) {
+            if (mediaIdOf(vids[v].getAttribute('poster') || '') === mediaId) return vids[v];
+        }
         return null;
+    }
+
+    /**
+     * Seit Dez. 2026 nutzt X für Video-Standbilder auch pbs.twimg.com/media/
+     * <hash>?format=jpg (bisher amplify_video_thumb/<id>/img/...). Diese URL
+     * sieht wie ein Foto aus; erst das <video poster="..."> verrät, dass es
+     * das Poster eines Videos ist.
+     */
+    function videoPosterBase(url) {
+        return url ? normBase(url) : '';
+    }
+
+    function findOwnVideoByPosterBase(tweet, posterBase) {
+        if (!posterBase) return null;
+        var vids = tweet.querySelectorAll('video[poster]');
+        for (var i = 0; i < vids.length; i++) {
+            if (vids[i].closest(CONFIG.tweetSelector) !== tweet) continue;
+            if (videoPosterBase(vids[i].getAttribute('poster')) === posterBase) return vids[i];
+        }
+        return null;
+    }
+
+    /** true, wenn die URL das Standbild eines eigenen <video> dieses Posts ist. */
+    function isTweetVideoPosterUrl(tweet, url) {
+        if (isVideoPosterUrl(url)) return true;
+        if (!tweet || !downloadableImageUrl(url)) return false;
+        return !!findOwnVideoByPosterBase(tweet, videoPosterBase(url));
+    }
+
+    function isMasterHlsUrl(url) {
+        try {
+            // Master: /amplify_video/<id>/pl/<token>.m3u8
+            // Variante: /amplify_video/<id>/pl/avc1/<WxH>/<token>.m3u8
+            return /^\/[^/]+\/[^/]+\/pl\/[^/]+\.m3u8$/i.test(new URL(url).pathname);
+        } catch (e) { return false; }
+    }
+
+    /**
+     * Bevorzugt die Master-Playlist (enthält Video- und Audio-Spur) vor einer
+     * Varianten-Playlist derselben Medien-ID.
+     */
+    function bestVideoUrlForMediaId(mediaId, entries) {
+        if (!mediaId || typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return null;
+        if (!entries) entries = performance.getEntriesByType('resource');
+        var fallback = null;
+        for (var i = entries.length - 1; i >= 0; i--) {
+            var url = resolvableVideoEntryUrl(entries[i].name);
+            if (!url || mediaIdOf(url) !== mediaId) continue;
+            if (isMasterHlsUrl(url)) return url;
+            if (!fallback) fallback = url;
+        }
+        return fallback;
     }
 
     /**
@@ -3588,19 +3754,32 @@
      * verwarf jedes clearResourceTimings() die bereits geladenen Einträge der
      * vorherigen Poster. Die Wiedergabe wird in jedem Fall wieder gestoppt.
      */
+    // Akzeptiert progressive MP4-URLs und HLS-Playlists, die der Player für
+    // Videos mit blob:-Quelle lädt. Reine Audio-Playlists (/mp4a/) werden
+    // übersprungen.
+    function resolvableVideoEntryUrl(url) {
+        if (isProgressiveVideoUrl(url)) return url;
+        if (!hlsUrl(url)) return null;
+        try {
+            if (/\/mp4a\//i.test(new URL(url).pathname)) return null;
+            return url;
+        } catch (e) { return null; }
+    }
     async function resolvePosterVideoUrls(tweet, mediaIds, signal) {
         var targets = [];
         for (var i = 0; i < mediaIds.length; i++) {
             var mediaId = mediaIds[i];
             var posterEl = findPosterElementByMediaId(tweet, mediaId);
             if (!posterEl || !posterEl.isConnected) continue;
-            var src = (posterEl.getAttribute('src') || '') + ' ' + (posterEl.getAttribute('srcset') || '');
+            var isVideoPoster = posterEl.tagName === 'VIDEO';
+            var src = isVideoPoster ? (posterEl.getAttribute('poster') || '') :
+                (posterEl.getAttribute('src') || '') + ' ' + (posterEl.getAttribute('srcset') || '');
             // Nur für amplify/ext_tw-Poster — tweet_video_thumb (GIFs) sind schon
             // in echte MP4-URLs umgebaut (normalizeMediaUrl).
             if (src.indexOf('tweet_video_thumb') !== -1) continue;
             var player = posterEl.closest('[data-testid="videoPlayer"], [data-testid="videoComponent"], div[role="button"]') || posterEl.parentElement;
             if (!player) continue;
-            var video = player.querySelector('video');
+            var video = player.querySelector('video') || (isVideoPoster ? posterEl : null);
             var directUrls = video ? collectVideoUrls(video) : [];
             var directUrl = null;
             for (var du = 0; du < directUrls.length; du++) {
@@ -3613,46 +3792,62 @@
                 wasPlaying: !!(video && !video.paused), startedByResolver: false, url: directUrl });
         }
         if (!targets.length) return {};
+        // Startet die Wiedergabe stumm, damit der Player die HLS-Playlist lädt
+        // (und damit im Performance-Buffer auftaucht). Ohne Video-Element
+        // bleibt der Klick auf den Player-Container als Auslöser.
+        function kickPlayback(target) {
+            if (target.wasPlaying || target.startedByResolver) return;
+            target.startedByResolver = true;
+            var vid = target.video && target.video.isConnected ? target.video : null;
+            if (!vid && target.player && typeof target.player.querySelector === 'function') vid = target.player.querySelector('video');
+            if (vid) {
+                try { vid.muted = true; } catch (e) {}
+                try {
+                    var pr = vid.play();
+                    if (pr && typeof pr.catch === 'function') pr.catch(function () {
+                        try { target.player.click(); } catch (e) {}
+                    });
+                } catch (e2) { try { target.player.click(); } catch (e3) {} }
+            } else {
+                try { target.player.click(); } catch (e4) {}
+            }
+        }
 
         try {
             ensureNotCancelled(signal);
             var initialEntries = performance.getEntriesByType('resource');
-            for (var ie = initialEntries.length - 1; ie >= 0; ie--) {
-                var initialUrl = initialEntries[ie].name;
-                if (!isProgressiveVideoUrl(initialUrl)) continue;
-                var initialId = mediaIdOf(initialUrl);
-                for (var it = 0; it < targets.length; it++) {
-                    if (!targets[it].url && initialId === targets[it].id) targets[it].url = initialUrl;
-                }
+            for (var it = 0; it < targets.length; it++) {
+                if (!targets[it].url) targets[it].url = bestVideoUrlForMediaId(targets[it].id, initialEntries);
             }
+            log.info('Video-Auflösung: ' + targets.length + ' Ziel(e), ' +
+                targets.filter(function (t) { return !!t.url; }).length + ' Treffer im Performance-Buffer.');
             for (var c = 0; c < targets.length; c++) {
-                // Ein laufender Player lädt bereits selbst. Ein Klick würde ihn
-                // pausieren und kann genau die gesuchte Netzwerkquelle verlieren.
-                if (!targets[c].url && !targets[c].wasPlaying) {
-                    targets[c].player.click();
-                    targets[c].startedByResolver = true;
-                }
+                // Ein laufender Player lädt bereits selbst. Sonst Wiedergabe
+                // stumm starten (lädt die HLS-Playlist) bzw. Player klicken.
+                if (!targets[c].url) kickPlayback(targets[c]);
             }
 
-            var deadline = Date.now() + 5000;
+            var startedAt = Date.now();
+            var deadline = startedAt + 8000;
             var open = targets.filter(function (target) { return !target.url; }).length;
             while (open > 0 && Date.now() < deadline) {
                 ensureNotCancelled(signal);
                 var entries = performance.getEntriesByType('resource');
-                for (var e = 0; e < entries.length; e++) {
-                    var u = entries[e].name;
-                    if (!isProgressiveVideoUrl(u)) continue;
-                    for (var t = 0; t < targets.length; t++) {
-                        if (!targets[t].url && mediaIdOf(u) === targets[t].id) {
-                            targets[t].url = u;
-                            open--;
-                        }
+                for (var t = 0; t < targets.length; t++) {
+                    if (targets[t].url) continue;
+                    var foundUrl = bestVideoUrlForMediaId(targets[t].id, entries);
+                    if (foundUrl) {
+                        targets[t].url = foundUrl;
+                        open--;
                     }
                 }
                 if (open > 0) {
                     await abortableDelay(300, signal);
                 }
             }
+            if (open > 0) log.warn('Video-Auflösung: ' + open + ' von ' + targets.length + ' Ziel(en) nach ' +
+                ((Date.now() - startedAt) / 1000).toFixed(1) + ' s nicht aufgelöst.');
+            else log.info('Video-Auflösung: Playlist gefunden.');
         } catch (e) { /* Stille ignorieren — Poster bleibt dann Bild-Notnagel */ } finally {
             // Nur vom Resolver gestartete Wiedergaben wieder anhalten. Bereits
             // laufende Nutzervideos dürfen unverändert weiterlaufen.
@@ -3712,15 +3907,154 @@
             var unique = Array.from(new Set(pscpUrls));
             return unique.length === 1 ? [{ url: unique[0], ext: 'ts', hls: true, broadcast: true }] : [];
         }
-        var found = [], entries = performance.getEntriesByType('resource');
+        var found = [], entries = performance.getEntriesByType('resource'), seenIds = {};
         for (var k = entries.length - 1; k >= 0; k--) {
             var url = entries[k].name, mediaId = mediaIdOf(url);
-            if (hlsUrl(url) && mediaId && ids.has(mediaId)) {
-                found.push({ url: url, ext: 'mp4', hls: true });
-                ids.delete(mediaId);
+            if (hlsUrl(url) && mediaId && ids.has(mediaId) && !seenIds[mediaId]) {
+                seenIds[mediaId] = true;
+                found.push({ url: bestVideoUrlForMediaId(mediaId, entries) || url, ext: 'mp4', hls: true });
             }
         }
         return found;
+    }
+
+    /**
+     * Löst Video-Player auf, deren Poster unter /media/ liegt und damit keine
+     * Medien-ID enthält (neues X-Web, Dez. 2026). Der Player lädt eine
+     * HLS-Playlist von video.twimg.com; deren Pfad enthält die Auflösung
+     * (…/avc1/<B>x<H>/…) und die Medien-ID. Über die Video-Maße des <video>
+     * wird die Medien-ID gefunden; bevorzugt wird die Master-Playlist
+     * (Video+Audio). Gibt eine Map posterBase -> Video-URL zurück.
+     */
+    async function resolveHiddenPosterVideoUrls(tweet, posterBases, signal) {
+        var targets = [];
+        for (var i = 0; i < posterBases.length; i++) {
+            var base = posterBases[i];
+            var video = findOwnVideoByPosterBase(tweet, base);
+            if (!video || !video.isConnected) continue;
+            var claimed = {};
+            var ownVideos = tweet.querySelectorAll('video[poster]');
+            for (var v = 0; v < ownVideos.length; v++) {
+                if (ownVideos[v].closest(CONFIG.tweetSelector) !== tweet || ownVideos[v] === video) continue;
+                var otherId = mediaIdOf(ownVideos[v].getAttribute('poster') || '');
+                if (otherId) claimed[otherId] = true;
+            }
+            var ownImgs = tweet.querySelectorAll('img[src*="amplify_video_thumb"], img[src*="ext_tw_video_thumb"]');
+            for (var im = 0; im < ownImgs.length; im++) {
+                if (ownImgs[im].closest(CONFIG.tweetSelector) !== tweet) continue;
+                var imgId = mediaIdOf(ownImgs[im].getAttribute('src') || '');
+                if (imgId) claimed[imgId] = true;
+            }
+            var player = video.closest('[aria-label="Video"], [data-testid="videoPlayer"], [data-testid="videoComponent"], [role="group"]') || video.parentElement;
+            targets.push({ base: base, video: video, player: player, claimed: claimed,
+                wasPlaying: !video.paused, startedByResolver: false, kickAt: 0, url: null });
+        }
+        if (!targets.length) return {};
+
+        function dimensionToken(video) {
+            var w = Number(video.videoWidth), h = Number(video.videoHeight);
+            return w > 0 && h > 0 ? '/' + w + 'x' + h + '/' : '';
+        }
+        function collectCandidates(target, freshOnly) {
+            var candidates = {};
+            if (typeof performance === 'undefined' || typeof performance.getEntriesByType !== 'function') return candidates;
+            var token = dimensionToken(target.video);
+            if (!token && (!freshOnly || !target.kickAt)) return candidates;
+            var entries = performance.getEntriesByType('resource');
+            for (var e = 0; e < entries.length; e++) {
+                var name = entries[e].name;
+                var url = resolvableVideoEntryUrl(name);
+                if (!url || !hlsUrl(url)) continue;
+                var id = mediaIdOf(url);
+                if (!id || target.claimed[id]) continue;
+                var started = Number(entries[e].startTime || 0);
+                if (freshOnly && started < target.kickAt - 150) continue;
+                if (token && name.indexOf(token) === -1) continue;
+                var list = candidates[id] || (candidates[id] = { id: id, latest: 0, master: false });
+                if (started > list.latest) list.latest = started;
+                if (isMasterHlsUrl(url)) list.master = true;
+            }
+            return candidates;
+        }
+        function bestCandidate(candidates) {
+            var ids = Object.keys(candidates);
+            if (!ids.length) return null;
+            var best = null;
+            for (var i = 0; i < ids.length; i++) {
+                var c = candidates[ids[i]];
+                if (!best || (c.master && !best.master) ||
+                    (c.master === best.master && c.latest > best.latest)) best = c;
+            }
+            return best.id;
+        }
+        function pickMediaId(target) {
+            var fresh = collectCandidates(target, true);
+            var freshId = bestCandidate(fresh);
+            if (freshId) return freshId;
+            // Schon vor dem Klick geladenes Video: über die Auflösung suchen.
+            return bestCandidate(collectCandidates(target, false));
+        }
+
+        function kick(target) {
+            if (target.wasPlaying || target.startedByResolver) return;
+            target.startedByResolver = true;
+            target.kickAt = typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+            var vid = target.video && target.video.isConnected ? target.video : null;
+            if (vid) {
+                try { vid.muted = true; } catch (e) {}
+                try {
+                    var pr = vid.play();
+                    if (pr && typeof pr.catch === 'function') pr.catch(function () {
+                        try { target.player.click(); } catch (e) {}
+                    });
+                } catch (e2) { try { target.player.click(); } catch (e3) {} }
+            } else {
+                try { target.player.click(); } catch (e4) {}
+            }
+        }
+
+        try {
+            ensureNotCancelled(signal);
+            for (var c = 0; c < targets.length; c++) {
+                var initialId = pickMediaId(targets[c]);
+                if (initialId) targets[c].url = bestVideoUrlForMediaId(initialId) || null;
+            }
+            log.info('Video-Auflösung (Medien-Poster): ' + targets.length + ' Ziel(e), ' +
+                targets.filter(function (t) { return !!t.url; }).length + ' Treffer im Performance-Buffer.');
+            for (var k = 0; k < targets.length; k++) {
+                if (!targets[k].url) kick(targets[k]);
+            }
+            var deadline = Date.now() + 8000;
+            var open = targets.filter(function (t) { return !t.url; }).length;
+            while (open > 0 && Date.now() < deadline) {
+                ensureNotCancelled(signal);
+                for (var t = 0; t < targets.length; t++) {
+                    if (targets[t].url) continue;
+                    var foundId = pickMediaId(targets[t]);
+                    var foundUrl = foundId ? bestVideoUrlForMediaId(foundId) : null;
+                    if (foundUrl) {
+                        targets[t].url = foundUrl;
+                        open--;
+                    }
+                }
+                if (open > 0) await abortableDelay(300, signal);
+            }
+            if (open > 0) log.warn('Video-Auflösung (Medien-Poster): ' + open + ' von ' + targets.length + ' Ziel(en) nach 8.0 s nicht aufgelöst.');
+            else log.info('Video-Auflösung (Medien-Poster): Playlist gefunden.');
+        } catch (e) { /* Poster bleibt ohne Videoquelle – kein falsches JPG */ } finally {
+            for (var s = 0; s < targets.length; s++) {
+                var startedVideo = targets[s].video;
+                if (startedVideo && targets[s].startedByResolver) {
+                    try { startedVideo.muted = true; startedVideo.pause(); } catch (e5) {}
+                }
+            }
+        }
+
+        var resolved = {};
+        for (var r = 0; r < targets.length; r++) {
+            if (targets[r].url) resolved[targets[r].base] = targets[r].url;
+        }
+        return resolved;
     }
 
     async function mergeDomItems(tweet, items, signal) {
@@ -3742,8 +4076,12 @@
             if (!duplicateRendered) result.push(rendered[r]);
         }
         var domUrls = extractDomMedia(tweet);
+        log.info('DOM-Medien (' + domUrls.length + '): ' + domUrls.slice(0, 8).map(function (u) {
+            return String(u).slice(0, 150);
+        }).join(' | '));
         var pending = [];
         var resolveIds = [];
+        var resolveBases = [];
 
         for (var d = 0; d < domUrls.length; d++) {
             var domUrl = domUrls[d];
@@ -3760,17 +4098,31 @@
             if (duplicate) continue;
             // GIFs liegen bereits als MP4 vor; nur echte Video-Poster auflösen.
             var needsResolve = !!domId && domUrl.indexOf('.mp4') === -1 && domUrl.indexOf('tweet_video/') === -1;
-            pending.push({ url: domUrl, id: needsResolve ? domId : null });
+            // Neues X-Web: Video-Poster unter /media/<hash>?format=jpg – ohne
+            // Medien-ID im Pfad, aber das <video poster="..."> verrät es.
+            var hiddenPoster = !domId && isTweetVideoPosterUrl(tweet, domUrl) && downloadableImageUrl(domUrl);
+            pending.push({ url: domUrl, id: needsResolve ? domId : null, posterBase: hiddenPoster ? domBase : null });
             if (needsResolve && resolveIds.indexOf(domId) === -1) resolveIds.push(domId);
+            if (hiddenPoster && resolveBases.indexOf(domBase) === -1) resolveBases.push(domBase);
         }
 
         var resolved = resolveIds.length ? await resolvePosterVideoUrls(tweet, resolveIds, signal) : {};
+        ensureNotCancelled(signal);
+        var resolvedPosters = resolveBases.length ? await resolveHiddenPosterVideoUrls(tweet, resolveBases, signal) : {};
         ensureNotCancelled(signal);
         for (var p = 0; p < pending.length; p++) {
             var item = pending[p];
             if (item.id && resolved[item.id]) {
                 result.push({ url: resolved[item.id], ext: 'mp4' });
-            } else if (!isVideoPosterUrl(item.url)) {
+            } else if (item.posterBase && resolvedPosters[item.posterBase]) {
+                var posterVideoUrl = resolvedPosters[item.posterBase];
+                var posterVideoId = mediaIdOf(posterVideoUrl);
+                var alreadyHaveVideo = result.some(function (existing) {
+                    return existing.url === posterVideoUrl ||
+                        (posterVideoId && mediaIdOf(existing.url) === posterVideoId);
+                });
+                if (!alreadyHaveVideo) result.push({ url: posterVideoUrl, ext: 'mp4' });
+            } else if (!item.posterBase && !isVideoPosterUrl(item.url)) {
                 // Ein Video-Poster ist kein Bildmedium des Tweets. Wenn seine
                 // Videoquelle nicht auflösbar ist, muss der Download scheitern,
                 // statt irreführend ein JPG als Erfolg zu speichern.
@@ -4540,7 +4892,7 @@
         });
         observer.observe(document.body, { childList: true, subtree: true });
 
-        log.info('xLoader v1.0.51 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
+        log.info('xLoader v1.0.53 aktiv — überwache ' + CONFIG.tweetSelector + ' …');
     }
 
     if (document.readyState === 'loading') {

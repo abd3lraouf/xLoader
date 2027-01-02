@@ -93,7 +93,7 @@ test('unresolved amplify poster is omitted by the DOM merge',async()=>{
   ensureNotCancelled(){},performanceHlsFromTweet(){return[]},renderedTweetMedia(){return[]},
   getTweetId(){return'2113396033896268085'},extractDomMedia(){return[poster]},
   mediaIdOf(){return'2113159347912237056'},normBase:url=>url,
-  resolvePosterVideoUrls:async()=>({}),extFromUrl:()=> 'jpg'
+  resolvePosterVideoUrls:async()=>({}),extFromUrl:()=> 'jpg',log:{info(){},warn(){},error(){}}
  });
  vm.runInContext(src.slice(src.indexOf('async function mergeDomItems('),src.indexOf('/**\n     * Live-Fallback für den Klick')),ctx);
  const items=await ctx.mergeDomItems({},[],null);
@@ -103,5 +103,5 @@ test('unresolved amplify poster is omitted by the DOM merge',async()=>{
 test('streaming rejects init segment before opening or requesting data',async()=>{
  ctx.GM_xmlhttpRequest=()=>{throw Error('transport must not start')};
  vm.runInContext(src.slice(src.indexOf('async function selectDownloadFile('),src.indexOf('// ============================ Menü & Konfiguration')),ctx);
- await assert.rejects(ctx.downloadSelectedFile(base+'vid/avc1/0/0/1280x720/init.mp4',{createWritable(){throw Error('file must not open')}}),/unzulässige direkte Medienadresse/);
+ await assert.rejects(ctx.downloadSelectedFileStream(base+'vid/avc1/0/0/1280x720/init.mp4',{createWritable(){throw Error('file must not open')}}),/unzulässige direkte Medienadresse/);
 });
